@@ -12,6 +12,36 @@
     return 'n' + String(Date.now()) + '_' + String(uidCounter);
   }
 
+  function isSafePreviewUrl(url) {
+    if (typeof url !== 'string') return false;
+    var trimmed = url.trim();
+    if (!trimmed) return false;
+    if (/^https?:\/\//i.test(trimmed)) return true;
+    return trimmed.charAt(0) === '/' && trimmed.charAt(1) !== '/' && trimmed.charAt(1) !== '\\';
+  }
+
+  function cloneRepeaterTemplate(tpl, uid) {
+    if (!tpl || !tpl.content) return null;
+    var fragment = tpl.content.cloneNode(true);
+    var node = fragment.firstElementChild;
+    if (!node) return null;
+
+    var elements = [node];
+    node.querySelectorAll('*').forEach(function (el) {
+      elements.push(el);
+    });
+
+    elements.forEach(function (el) {
+      Array.prototype.forEach.call(el.attributes, function (attr) {
+        if (attr.value && attr.value.indexOf('__INDEX__') !== -1) {
+          el.setAttribute(attr.name, attr.value.replace(/__INDEX__/g, uid));
+        }
+      });
+    });
+
+    return node;
+  }
+
   /* =========================================================================
    * 1. Tabbed Section Switcher
    * ======================================================================= */
@@ -101,10 +131,10 @@
             (attachment.sizes && attachment.sizes.thumbnail && attachment.sizes.thumbnail.url) ||
             attachment.url ||
             '';
-          if (previewUrl) {
+          if (isSafePreviewUrl(previewUrl)) {
             var img = document.createElement('img');
             img.src = previewUrl;
-            img.alt = attachment.alt || '';
+            img.alt = typeof attachment.alt === 'string' ? attachment.alt : '';
             img.width = 96;
             img.height = 72;
             preview.appendChild(img);
@@ -139,10 +169,7 @@
       var list = repeater.querySelector('[data-tm-repeater-list]');
       if (!tpl || !list) return;
 
-      var html = tpl.innerHTML.replace(/__INDEX__/g, nextUid());
-      var tempWrap = document.createElement('div');
-      tempWrap.innerHTML = html.trim();
-      var newNode = tempWrap.firstElementChild;
+      var newNode = cloneRepeaterTemplate(tpl, nextUid());
       if (newNode) {
         list.appendChild(newNode);
         syncRepeaterState(repeater);
@@ -202,11 +229,14 @@
       var tplEl = picker.querySelector('template[data-tm-repeater-template]');
       if (!select || !listEl || !tplEl) return;
 
-      var prodId = select.value;
-      if (!prodId) return;
+      var prodId = String(select.value || '').trim();
+      if (!/^\d+$/.test(prodId)) return;
 
-      // Prevent duplicate selection
-      var duplicate = listEl.querySelector('input[value="' + prodId.replace(/"/g, '') + '"]');
+      // Prevent duplicate selection without CSS selector string interpolation
+      var existingInputs = listEl.querySelectorAll('[data-tm-product-id-input]');
+      var duplicate = Array.prototype.some.call(existingInputs, function (inp) {
+        return inp.value === prodId;
+      });
       if (duplicate) {
         return;
       }
@@ -214,10 +244,7 @@
       var opt = select.options[select.selectedIndex];
       var prodLabel = opt ? opt.textContent : '#' + prodId;
 
-      var rowHtml = tplEl.innerHTML.replace(/__INDEX__/g, nextUid());
-      var holder = document.createElement('div');
-      holder.innerHTML = rowHtml.trim();
-      var rowNode = holder.firstElementChild;
+      var rowNode = cloneRepeaterTemplate(tplEl, nextUid());
       if (rowNode) {
         var idField = rowNode.querySelector('[data-tm-product-id-input]');
         var labelNode = rowNode.querySelector('[data-tm-product-label]');

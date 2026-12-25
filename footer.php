@@ -144,7 +144,7 @@ $defaultFooterProducts = [
                         <?php if ($email !== '') : ?>
                             <li>
                                 <span class="tm-footer__contact-label"><?php esc_html_e('ایمیل:', 'top-machine'); ?></span>
-                                <a class="tm-footer__contact-val tm-latin-num" dir="ltr" href="mailto:<?php echo esc_attr($email); ?>">
+                                <a class="tm-footer__contact-val tm-latin-num" dir="ltr" href="<?php echo esc_url('mailto:' . $email); ?>">
                                     <?php echo esc_html($email); ?>
                                 </a>
                             </li>

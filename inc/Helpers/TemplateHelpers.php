@@ -352,13 +352,16 @@ function tm_resolve_image(int $attachmentId, string $size, string $fallbackFilen
         }
     }
 
-    $localRel = '/assets/images/' . ltrim($fallbackFilename, '/');
-    if ($fallbackFilename !== '' && file_exists(TM_DIR . $localRel)) {
-        return [
-            'url'             => TM_URI . $localRel,
-            'alt'             => $fallbackAlt,
-            'is_illustrative' => true,
-        ];
+    $safeFilename = sanitize_file_name(basename($fallbackFilename));
+    if ($safeFilename !== '' && validate_file($safeFilename) === 0) {
+        $localRel = '/assets/images/' . $safeFilename;
+        if (file_exists(TM_DIR . $localRel)) {
+            return [
+                'url'             => TM_URI . $localRel,
+                'alt'             => $fallbackAlt,
+                'is_illustrative' => true,
+            ];
+        }
     }
 
     return [
@@ -423,8 +426,11 @@ function tm_render_image(
         }
     }
 
-    $localRel = '/assets/images/' . ltrim($fallbackFilename, '/');
-    if ($fallbackFilename !== '' && file_exists(TM_DIR . $localRel)) {
+    $safeFilename = sanitize_file_name(basename($fallbackFilename));
+    $localRel     = $safeFilename !== '' && validate_file($safeFilename) === 0
+        ? '/assets/images/' . $safeFilename
+        : '';
+    if ($localRel !== '' && file_exists(TM_DIR . $localRel)) {
         $url       = TM_URI . $localRel;
         $attrParts = [];
         if ($class !== '') {

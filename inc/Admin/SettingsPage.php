@@ -49,9 +49,9 @@ final class SettingsPage
         );
     }
 
-    public static function enqueueAdminAssets(string $hook): void
+    public static function enqueueAdminAssets(mixed $hook = ''): void
     {
-        if ($hook !== 'appearance_page_' . self::PAGE_SLUG) {
+        if (! is_string($hook) || $hook !== 'appearance_page_' . self::PAGE_SLUG) {
             return;
         }
 
@@ -333,7 +333,7 @@ final class SettingsPage
         ];
         foreach ($textFields as $field) {
             if (array_key_exists($field, $raw)) {
-                $clean[$field] = sanitize_text_field((string) $raw[$field]);
+                $clean[$field] = sanitize_text_field(SecurityGuard::getArrayString($raw, $field));
             }
         }
 
@@ -343,21 +343,30 @@ final class SettingsPage
         ];
         foreach ($textareaFields as $field) {
             if (array_key_exists($field, $raw)) {
-                $clean[$field] = sanitize_textarea_field((string) $raw[$field]);
+                $clean[$field] = sanitize_textarea_field(SecurityGuard::getArrayString($raw, $field));
             }
         }
 
         if (array_key_exists('contact_phone', $raw)) {
-            $clean['contact_phone'] = SecurityGuard::sanitizePhone((string) $raw['contact_phone']);
+            $clean['contact_phone'] = SecurityGuard::sanitizePhone(SecurityGuard::getArrayString($raw, 'contact_phone'));
         }
         if (array_key_exists('contact_email', $raw)) {
-            $clean['contact_email'] = sanitize_email((string) $raw['contact_email']);
+            $sanitizedEmail         = sanitize_email(SecurityGuard::getArrayString($raw, 'contact_email'));
+            $clean['contact_email'] = ($sanitizedEmail !== '' && is_email($sanitizedEmail)) ? $sanitizedEmail : '';
         }
 
-        $urlFields = [
+        $socialUrlFields = [
             'whatsapp_url',
             'telegram_url',
             'instagram_url',
+        ];
+        foreach ($socialUrlFields as $field) {
+            if (array_key_exists($field, $raw)) {
+                $clean[$field] = SecurityGuard::sanitizeHttpUrl(SecurityGuard::getArrayString($raw, $field));
+            }
+        }
+
+        $navUrlFields = [
             'nav_products_url',
             'nav_blog_url',
             'nav_services_url',
@@ -365,18 +374,18 @@ final class SettingsPage
             'nav_about_url',
             'nav_contact_url',
         ];
-        foreach ($urlFields as $field) {
+        foreach ($navUrlFields as $field) {
             if (array_key_exists($field, $raw)) {
-                $clean[$field] = SecurityGuard::sanitizeDestinationUrl((string) $raw[$field]);
+                $clean[$field] = SecurityGuard::sanitizeDestinationUrl(SecurityGuard::getArrayString($raw, $field));
             }
         }
 
         if (array_key_exists('blog_columns', $raw)) {
-            $cols                  = (int) $raw['blog_columns'];
+            $cols                  = absint(SecurityGuard::getArrayString($raw, 'blog_columns'));
             $clean['blog_columns'] = ($cols === 2 || $cols === 3) ? $cols : 3;
         }
         if (array_key_exists('blog_posts_per_page', $raw)) {
-            $perPage                      = max(0, min(24, (int) $raw['blog_posts_per_page']));
+            $perPage                      = max(0, min(24, absint(SecurityGuard::getArrayString($raw, 'blog_posts_per_page'))));
             $clean['blog_posts_per_page'] = $perPage;
         }
 
@@ -388,7 +397,7 @@ final class SettingsPage
         ];
         foreach ($boolFields as $field) {
             if (array_key_exists($field, $raw)) {
-                $clean[$field] = (string) $raw[$field] === '1';
+                $clean[$field] = SecurityGuard::getArrayString($raw, $field) === '1';
             }
         }
 

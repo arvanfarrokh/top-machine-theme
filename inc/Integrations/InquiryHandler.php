@@ -51,6 +51,11 @@ final class InquiryHandler
             ],
             'public'              => false,
             'publicly_queryable'  => false,
+            'exclude_from_search' => true,
+            'show_in_rest'        => false,
+            'query_var'           => false,
+            'rewrite'             => false,
+            'has_archive'         => false,
             'show_ui'             => true,
             'show_in_menu'        => true,
             'menu_icon'           => 'dashicons-clipboard',
@@ -73,31 +78,46 @@ final class InquiryHandler
 
     public static function handleAjaxSubmit(): void
     {
-        SecurityGuard::verifyAjaxNonce('tm_submit_inquiry', 'nonce');
+        SecurityGuard::verifyPostRequest();
+        SecurityGuard::verifyAjaxNonce('tm_submit_inquiry', 'nonce', true);
         SecurityGuard::enforceRateLimit('tm_inquiry', 10, 600);
 
         // Silent honeypot check against automated spam bots.
-        $honeypot = isset($_POST['tm_hp_website']) ? trim((string) wp_unslash($_POST['tm_hp_website'])) : '';
+        $honeypot = trim(SecurityGuard::getPostString('tm_hp_website'));
         if ($honeypot !== '') {
             wp_send_json_success([
                 'message' => __('درخواست شما با موفقیت ثبت شد.', 'top-machine'),
             ]);
         }
 
-        $name    = isset($_POST['full_name']) ? sanitize_text_field(wp_unslash((string) $_POST['full_name'])) : '';
-        $phone   = isset($_POST['phone']) ? SecurityGuard::sanitizePhone(wp_unslash((string) $_POST['phone'])) : '';
-        $company = isset($_POST['company']) ? sanitize_text_field(wp_unslash((string) $_POST['company'])) : '';
-        $subject = isset($_POST['subject']) ? sanitize_text_field(wp_unslash((string) $_POST['subject'])) : '';
-        $message = isset($_POST['message']) ? sanitize_textarea_field(wp_unslash((string) $_POST['message'])) : '';
-        $type    = isset($_POST['inquiry_type']) ? sanitize_key(wp_unslash((string) $_POST['inquiry_type'])) : 'consultation';
+        $name    = sanitize_text_field(SecurityGuard::getPostString('full_name'));
+        $phone   = SecurityGuard::sanitizePhone(SecurityGuard::getPostString('phone'));
+        $company = sanitize_text_field(SecurityGuard::getPostString('company'));
+        $subject = sanitize_text_field(SecurityGuard::getPostString('subject'));
+        $message = sanitize_textarea_field(SecurityGuard::getPostString('message'));
+        $type    = sanitize_key(SecurityGuard::getPostString('inquiry_type'));
 
         if (! in_array($type, ['consultation', 'price_inquiry'], true)) {
             $type = 'consultation';
         }
 
-        if (mb_strlen($name) < 2 || strlen(preg_replace('/\D/', '', $phone) ?? '') < 8) {
+        $phoneDigits = strlen(preg_replace('/\D/', '', $phone) ?? '');
+        if (mb_strlen($name) < 2 || $phoneDigits < 8) {
             wp_send_json_error([
                 'message' => __('لطفاً نام و شماره تماس معتبر خود را وارد کنید.', 'top-machine'),
+            ], 422);
+        }
+
+        // Enforce server-side maximum input lengths to prevent database/email payload abuse.
+        if (
+            mb_strlen($name) > 120
+            || mb_strlen($phone) > 30
+            || mb_strlen($company) > 160
+            || mb_strlen($subject) > 200
+            || mb_strlen($message) > 3000
+        ) {
+            wp_send_json_error([
+                'message' => __('طول متن واردشده در یکی از فیلدها بیش از حد مجاز است. لطفاً آن را کوتاه‌تر کنید.', 'top-machine'),
             ], 422);
         }
 
@@ -110,12 +130,12 @@ final class InquiryHandler
             $titleParts[] = $subject;
         }
 
-        $postId = wp_insert_post([
+        $postId = wp_insert_post(wp_slash([
             'post_type'    => self::CPT,
             'post_status'  => 'private',
             'post_title'   => implode(' — ', $titleParts),
             'post_content' => $message,
-        ], true);
+        ]), true);
 
         if (is_wp_error($postId)) {
             wp_send_json_error([
@@ -123,16 +143,17 @@ final class InquiryHandler
             ], 500);
         }
 
-        update_post_meta($postId, '_tm_inquiry_type', $type);
-        update_post_meta($postId, '_tm_inquiry_name', $name);
-        update_post_meta($postId, '_tm_inquiry_phone', $phone);
-        update_post_meta($postId, '_tm_inquiry_company', $company);
-        update_post_meta($postId, '_tm_inquiry_subject', $subject);
+        update_post_meta($postId, '_tm_inquiry_type', wp_slash($type));
+        update_post_meta($postId, '_tm_inquiry_name', wp_slash($name));
+        update_post_meta($postId, '_tm_inquiry_phone', wp_slash($phone));
+        update_post_meta($postId, '_tm_inquiry_company', wp_slash($company));
+        update_post_meta($postId, '_tm_inquiry_subject', wp_slash($subject));
 
         // Notify configured admin email cleanly (non-blocking if mail server is unconfigured).
         $adminEmail = sanitize_email((string) tm_option('contact_email', get_option('admin_email')));
         if ($adminEmail !== '' && is_email($adminEmail)) {
-            $body = sprintf(
+            $safeSubjectName = trim((string) preg_replace('/[\r\n\t]+/', ' ', $name));
+            $body            = sprintf(
                 "نوع درخواست: %s\nنام: %s\nتلفن: %s\nشرکت / کارخانه: %s\nمحصول / موضوع: %s\nتوضیحات:\n%s",
                 $typeLabel,
                 $name,
@@ -141,7 +162,7 @@ final class InquiryHandler
                 $subject !== '' ? $subject : '—',
                 $message !== '' ? $message : '—'
             );
-            @wp_mail($adminEmail, 'درخواست جدید در وب‌سایت تاپ ماشین: ' . $name, $body);
+            @wp_mail($adminEmail, 'درخواست جدید در وب‌سایت تاپ ماشین: ' . $safeSubjectName, $body);
         }
 
         wp_send_json_success([
@@ -150,13 +171,14 @@ final class InquiryHandler
     }
 
     /**
-     * @param array<string, string> $columns
+     * @param mixed $columns
      * @return array<string, string>
      */
-    public static function adminColumns(array $columns): array
+    public static function adminColumns(mixed $columns): array
     {
+        $cols = is_array($columns) ? $columns : [];
         return [
-            'cb'          => $columns['cb'] ?? '',
+            'cb'          => isset($cols['cb']) && is_string($cols['cb']) ? $cols['cb'] : '',
             'title'       => __('درخواست', 'top-machine'),
             'tm_phone'    => __('تلفن تماس', 'top-machine'),
             'tm_company'  => __('مجموعه / کارخانه', 'top-machine'),

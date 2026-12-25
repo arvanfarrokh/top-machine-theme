@@ -37,9 +37,9 @@ final class HomepageMetaBox
         add_action('admin_enqueue_scripts', [self::class, 'enqueueAdminAssets']);
     }
 
-    public static function enqueueAdminAssets(string $hook): void
+    public static function enqueueAdminAssets(mixed $hook = ''): void
     {
-        if ($hook !== 'post.php' && $hook !== 'post-new.php') {
+        if (! is_string($hook) || ($hook !== 'post.php' && $hook !== 'post-new.php')) {
             return;
         }
 
@@ -646,10 +646,11 @@ final class HomepageMetaBox
         if (wp_is_post_revision($postId) || wp_is_post_autosave($postId)) {
             return;
         }
-        if (! HomepageRepository::isFrontPagePost($postId)) {
+        if ($post->post_type !== 'page' || ! HomepageRepository::isFrontPagePost($postId)) {
             return;
         }
-        if (! isset($_POST[self::NONCE_FIELD]) || ! wp_verify_nonce(sanitize_text_field(wp_unslash((string) $_POST[self::NONCE_FIELD])), self::NONCE_ACTION)) {
+        $rawNonce = isset($_POST[self::NONCE_FIELD]) && is_string($_POST[self::NONCE_FIELD]) ? $_POST[self::NONCE_FIELD] : '';
+        if ($rawNonce === '' || ! wp_verify_nonce(sanitize_text_field(wp_unslash($rawNonce)), self::NONCE_ACTION)) {
             return;
         }
         if (! current_user_can('edit_page', $postId)) {

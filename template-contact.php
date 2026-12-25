@@ -196,7 +196,7 @@ $hasContactInfo = ($phone !== '' || $email !== '' || $hours !== '' || $displayAd
                                         </span>
                                         <div class="tm-contact-list__body">
                                             <span class="tm-contact-list__label"><?php esc_html_e('ایمیل رسمی', 'top-machine'); ?></span>
-                                            <a class="tm-contact-list__value tm-contact-list__link tm-latin-num" dir="ltr" href="mailto:<?php echo esc_attr($email); ?>">
+                                            <a class="tm-contact-list__value tm-contact-list__link tm-latin-num" dir="ltr" href="<?php echo esc_url('mailto:' . $email); ?>">
                                                 <?php echo esc_html($email); ?>
                                             </a>
                                         </div>
