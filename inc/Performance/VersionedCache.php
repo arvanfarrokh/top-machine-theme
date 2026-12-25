@@ -26,12 +26,15 @@ final class VersionedCache
         add_action('save_post', [self::class, 'bump']);
         add_action('deleted_post', [self::class, 'bump']);
         add_action('trashed_post', [self::class, 'bump']);
+        add_action('untrashed_post', [self::class, 'bump']);
         add_action('created_term', [self::class, 'bump']);
         add_action('edited_term', [self::class, 'bump']);
         add_action('delete_term', [self::class, 'bump']);
+        add_action('set_object_terms', [self::class, 'maybeBumpOnObjectTerms'], 10, 6);
         add_action('update_option_tm_theme_options', [self::class, 'bump']);
         add_action('update_option_page_on_front', [self::class, 'bump']);
         add_action('update_option_show_on_front', [self::class, 'bump']);
+        add_action('update_option_default_product_cat', [self::class, 'bump']);
         add_action('added_post_meta', [self::class, 'maybeBumpOnPostMeta'], 10, 3);
         add_action('updated_post_meta', [self::class, 'maybeBumpOnPostMeta'], 10, 3);
         add_action('deleted_post_meta', [self::class, 'maybeBumpOnPostMeta'], 10, 3);
@@ -40,6 +43,46 @@ final class VersionedCache
         add_action('woocommerce_update_product', [self::class, 'bump']);
         add_action('woocommerce_new_product', [self::class, 'bump']);
         add_action('woocommerce_product_set_stock', [self::class, 'bump']);
+        add_action('woocommerce_after_reordering_terms', [self::class, 'bump']);
+    }
+
+    /**
+     * Bump cache version when product or post category assignments actually change
+     * (e.g. via Quick Edit, Bulk Edit, or REST/API updates).
+     *
+     * @param int                  $objectId
+     * @param array<int, mixed>    $terms
+     * @param array<int, int>      $ttIds
+     * @param string               $taxonomy
+     * @param bool                 $append
+     * @param array<int, int>      $oldTtIds
+     */
+    public static function maybeBumpOnObjectTerms(
+        $objectId,
+        $terms,
+        $ttIds,
+        $taxonomy,
+        $append,
+        $oldTtIds
+    ): void {
+        $tax = (string) $taxonomy;
+        if ($tax !== 'product_cat' && $tax !== 'category') {
+            return;
+        }
+
+        if ((bool) $append && ! empty($ttIds)) {
+            self::bump();
+            return;
+        }
+
+        $newIds = array_map('intval', is_array($ttIds) ? $ttIds : []);
+        $oldIds = array_map('intval', is_array($oldTtIds) ? $oldTtIds : []);
+        sort($newIds);
+        sort($oldIds);
+
+        if ($newIds !== $oldIds) {
+            self::bump();
+        }
     }
 
     /**

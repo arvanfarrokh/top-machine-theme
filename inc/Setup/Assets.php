@@ -72,6 +72,18 @@ final class Assets
                 TM_VERSION
             );
 
+            if (
+                (function_exists('is_shop') && is_shop())
+                || (function_exists('is_product_taxonomy') && is_product_taxonomy())
+            ) {
+                wp_enqueue_style(
+                    'tm-woocommerce-shop',
+                    TM_URI . '/assets/css/woocommerce-shop.css',
+                    ['tm-design-system', 'tm-woocommerce'],
+                    TM_VERSION
+                );
+            }
+
             if (function_exists('is_product') && is_product()) {
                 wp_enqueue_script(
                     'tm-woocommerce-product',
