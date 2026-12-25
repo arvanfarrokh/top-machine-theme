@@ -1,0 +1,367 @@
+<?php
+/**
+ * Top Machine — Native WooCommerce Integration & Authentic Catalog Presenter.
+ *
+ * Uses native WooCommerce APIs (`wc_get_products`, `WC_Product`, `product_cat`) when
+ * WooCommerce is active, respecting publication status, catalog visibility, simple &
+ * variable products, and HPOS compatibility.
+ *
+ * Authenticity Guard:
+ * - Never fabricates prices, stock counts, or technical specifications.
+ * - Displays «استعلام قیمت» whenever a verified WooCommerce price is empty/unavailable.
+ * - Gracefully degrades without fatal errors when WooCommerce is inactive or empty,
+ *   clearly marking sample showcase entries as «محصول نمونه» / «تصویر نمایشی».
+ *
+ * @package TopMachine\WooCommerce
+ */
+
+declare(strict_types=1);
+
+namespace TopMachine\WooCommerce;
+
+use TopMachine\Performance\VersionedCache;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+final class CatalogService
+{
+    public static function register(): void
+    {
+        if (! self::isWooCommerceActive()) {
+            return;
+        }
+
+        // Keep standard WooCommerce wrappers aligned cleanly if shop pages are visited later.
+        remove_action('woocommerce_before_main_content', 'woocommerce_output_content_wrapper', 10);
+        remove_action('woocommerce_after_main_content', 'woocommerce_output_content_wrapper_end', 10);
+        add_action('woocommerce_before_main_content', [self::class, 'openShopWrapper'], 10);
+        add_action('woocommerce_after_main_content', [self::class, 'closeShopWrapper'], 10);
+    }
+
+    public static function isWooCommerceActive(): bool
+    {
+        return class_exists('WooCommerce') && function_exists('wc_get_products');
+    }
+
+    public static function openShopWrapper(): void
+    {
+        echo '<main id="tm-main" class="tm-main tm-woo-main" role="main"><div class="tm-container">';
+    }
+
+    public static function closeShopWrapper(): void
+    {
+        echo '</div></main>';
+    }
+
+    /**
+     * Resolve the 5 industrial product category cards, linking dynamically to real
+     * WooCommerce `product_cat` terms whenever matching categories exist.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function getCategoryCards(): array
+    {
+        $configured = tm_option('categories', []);
+        if (! is_array($configured) || empty($configured)) {
+            $defaults   = tm_default_options();
+            $configured = $defaults['categories'];
+        }
+
+        $wooTermsBySlug = [];
+        $wooTermsByName = [];
+
+        if (self::isWooCommerceActive() && taxonomy_exists('product_cat')) {
+            $terms = VersionedCache::remember('woo_product_cats', 600, static function (): array {
+                $fetched = get_terms([
+                    'taxonomy'   => 'product_cat',
+                    'hide_empty' => false,
+                    'exclude'    => [(int) get_option('default_product_cat', 0)],
+                ]);
+                return is_array($fetched) ? $fetched : [];
+            });
+
+            foreach ($terms as $term) {
+                if ($term instanceof \WP_Term) {
+                    $wooTermsBySlug[$term->slug] = $term;
+                    $wooTermsByName[trim($term->name)] = $term;
+                }
+            }
+        }
+
+        $cards = [];
+        foreach ($configured as $idx => $item) {
+            $title    = trim((string) ($item['title'] ?? ''));
+            $desc     = trim((string) ($item['description'] ?? ''));
+            $slug     = sanitize_title((string) ($item['slug'] ?? ''));
+            $url      = trim((string) ($item['url'] ?? ''));
+            $imageId  = (int) ($item['image_id'] ?? 0);
+            $fallback = (string) ($item['fallback_img'] ?? 'hero-carton-sealer.jpg');
+            $featured = ! empty($item['featured']);
+
+            if ($title === '') {
+                continue;
+            }
+
+            $matchedTerm = null;
+            if ($slug !== '' && isset($wooTermsBySlug[$slug])) {
+                $matchedTerm = $wooTermsBySlug[$slug];
+            } elseif (isset($wooTermsByName[$title])) {
+                $matchedTerm = $wooTermsByName[$title];
+            }
+
+            $isRealTerm = false;
+            if ($matchedTerm instanceof \WP_Term) {
+                $isRealTerm = true;
+                if ($url === '') {
+                    $termLink = get_term_link($matchedTerm);
+                    if (is_string($termLink) && $termLink !== '') {
+                        $url = $termLink;
+                    }
+                }
+                if ($imageId <= 0) {
+                    $termThumb = (int) get_term_meta($matchedTerm->term_id, 'thumbnail_id', true);
+                    if ($termThumb > 0) {
+                        $imageId = $termThumb;
+                    }
+                }
+                if ($desc === '' && trim((string) $matchedTerm->description) !== '') {
+                    $desc = wp_trim_words(wp_strip_all_tags((string) $matchedTerm->description), 22);
+                }
+            }
+
+            if ($url === '') {
+                $url = tm_get_products_url();
+            }
+
+            $img = tm_resolve_image($imageId, $featured ? 'tm-category-wide' : 'tm-card', $fallback, $title);
+
+            $cards[] = [
+                'index'           => (int) $idx,
+                'title'           => $title,
+                'description'     => $desc,
+                'url'             => $url,
+                'image_url'       => $img['url'],
+                'image_alt'       => $img['alt'],
+                'is_illustrative' => $img['is_illustrative'],
+                'featured'        => $featured,
+                'is_real_term'    => $isRealTerm,
+            ];
+        }
+
+        return $cards;
+    }
+
+    /**
+     * Retrieve featured products strictly from WooCommerce when active & populated;
+     * otherwise return clearly labeled sample entries when enabled in settings.
+     *
+     * @return array{source: 'woocommerce'|'sample'|'empty', items: array<int, array<string, mixed>>}
+     */
+    public static function getFeaturedProducts(): array
+    {
+        if (self::isWooCommerceActive()) {
+            $wooItems = self::fetchRealWooCommerceProducts();
+            if (! empty($wooItems)) {
+                return [
+                    'source' => 'woocommerce',
+                    'items'  => $wooItems,
+                ];
+            }
+        }
+
+        if ((bool) tm_option('products_show_samples', true)) {
+            return [
+                'source' => 'sample',
+                'items'  => self::getSampleProductTypes(),
+            ];
+        }
+
+        return [
+            'source' => 'empty',
+            'items'  => [],
+        ];
+    }
+
+    /**
+     * Fetch published, visible WooCommerce products (supporting simple & variable types).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function fetchRealWooCommerceProducts(): array
+    {
+        $selectedIds = \TopMachine\Security\SecurityGuard::sanitizeIntArray(tm_option('featured_product_ids', []));
+
+        $cacheKey = 'woo_featured_' . implode('_', $selectedIds);
+        return VersionedCache::remember($cacheKey, 300, static function () use ($selectedIds): array {
+            $args = [
+                'status'     => 'publish',
+                'visibility' => 'catalog',
+                'limit'      => 7,
+                'return'     => 'objects',
+            ];
+
+            if (! empty($selectedIds)) {
+                $args['include'] = $selectedIds;
+                $args['orderby'] = 'post__in';
+            } else {
+                $featuredIds = function_exists('wc_get_featured_product_ids') ? wc_get_featured_product_ids() : [];
+                if (! empty($featuredIds)) {
+                    $args['include'] = array_slice(array_map('intval', $featuredIds), 0, 7);
+                } else {
+                    $args['orderby'] = 'date';
+                    $args['order']   = 'DESC';
+                }
+            }
+
+            $products = wc_get_products($args);
+            if (! is_array($products) || empty($products)) {
+                return [];
+            }
+
+            $presented = [];
+            foreach ($products as $product) {
+                if (! $product instanceof \WC_Product || ! $product->is_visible()) {
+                    continue;
+                }
+
+                $presented[] = self::presentProduct($product);
+            }
+
+            return $presented;
+        });
+    }
+
+    /**
+     * Normalize a real WC_Product (simple or variable) into a clean template DTO.
+     * Never fabricates missing prices or stock claims.
+     *
+     * @return array<string, mixed>
+     */
+    private static function presentProduct(\WC_Product $product): array
+    {
+        $productId = $product->get_id();
+        $cats      = wp_get_post_terms($productId, 'product_cat', ['fields' => 'names']);
+        $catLabel  = (is_array($cats) && ! is_wp_error($cats) && ! empty($cats)) ? (string) $cats[0] : __('ماشین‌آلات بسته‌بندی', 'top-machine');
+
+        $hasVerifiedPrice = false;
+        if ($product->is_type('variable') && $product instanceof \WC_Product_Variable) {
+            $minPrice = $product->get_variation_price('min', true);
+            $hasVerifiedPrice = $minPrice !== '' && (float) $minPrice > 0;
+        } else {
+            $rawPrice = $product->get_price();
+            $hasVerifiedPrice = $rawPrice !== '' && (float) $rawPrice > 0;
+        }
+
+        $shortDesc = trim(wp_strip_all_tags((string) $product->get_short_description()));
+        if ($shortDesc === '') {
+            $shortDesc = wp_trim_words(wp_strip_all_tags((string) $product->get_description()), 18);
+        }
+
+        $imageId  = (int) $product->get_image_id();
+        $imageUrl = $imageId > 0 ? (string) wp_get_attachment_image_url($imageId, 'tm-card') : '';
+        $imageAlt = $imageId > 0 ? trim((string) get_post_meta($imageId, '_wp_attachment_image_alt', true)) : '';
+        if ($imageAlt === '') {
+            $imageAlt = $product->get_name();
+        }
+
+        return [
+            'id'              => $productId,
+            'name'            => $product->get_name(),
+            'category'        => $catLabel,
+            'description'     => $shortDesc,
+            'permalink'       => $product->get_permalink(),
+            'image_url'       => $imageUrl,
+            'image_alt'       => $imageAlt,
+            'price_html'      => $hasVerifiedPrice ? $product->get_price_html() : '',
+            'has_price'       => $hasVerifiedPrice,
+            'is_in_stock'     => $product->is_in_stock(),
+            'is_sample'       => false,
+            'is_illustrative' => false,
+        ];
+    }
+
+    /**
+     * Clearly labeled sample showcase for the 7 requested product types when WooCommerce
+     * is inactive or no verified product records exist yet.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function getSampleProductTypes(): array
+    {
+        $samples = [
+            [
+                'name'        => 'دستگاه چسب‌زن کارتن اتوماتیک',
+                'category'    => 'دستگاه‌های چسب‌زن کارتن',
+                'description' => 'مناسب برای چسب‌زنی پیوسته و هم‌راستا روی خطوط بسته‌بندی صنعتی با انتقال روان کارتن.',
+                'image'       => 'hero-carton-sealer.jpg',
+                'img_pos'     => 'center center',
+            ],
+            [
+                'name'        => 'دستگاه چسب‌زن کارتن سه موتوره',
+                'category'    => 'دستگاه‌های چسب‌زن کارتن',
+                'description' => 'طراحی‌شده برای انتقال پایدار و چسب‌زنی یکنواخت کارتن‌های حجیم‌تر در خطوط تولید.',
+                'image'       => 'hero-carton-sealer.jpg',
+                'img_pos'     => 'left center',
+            ],
+            [
+                'name'        => 'دستگاه چسب‌زن کارتن دو موتوره',
+                'category'    => 'دستگاه‌های چسب‌زن کارتن',
+                'description' => 'راهکاری کاربردی و کارآمد برای چسب‌زنی منظم کارتن در کارگاه‌ها و خطوط بسته‌بندی.',
+                'image'       => 'engineering-line.jpg',
+                'img_pos'     => 'center bottom',
+            ],
+            [
+                'name'        => 'دستگاه چسب‌زن کوچک',
+                'category'    => 'دستگاه‌های چسب‌زن کارتن',
+                'description' => 'ساختار جمع‌وجور برای فضاهای محدود و بسته‌بندی دقیق کارتن‌های با ابعاد کوچک‌تر.',
+                'image'       => 'about-workshop.jpg',
+                'img_pos'     => 'right center',
+            ],
+            [
+                'name'        => 'دربند بطری اتوماتیک',
+                'category'    => 'ماشین‌آلات درب‌بندی بطری',
+                'description' => 'بستن یکنواخت و مطمئن درب انواع بطری در امتداد خط تولید با ساختار استیل صنعتی.',
+                'image'       => 'cat-bottle-capper.jpg',
+                'img_pos'     => 'center center',
+            ],
+            [
+                'name'        => 'ردیف‌کن بطری اتوماتیک',
+                'category'    => 'سیستم‌های ردیف‌کن و مرتب‌سازی بطری',
+                'description' => 'مرتب‌سازی خودکار بطری‌ها و هدایت پیوسته آن‌ها روی کانوایر ورودی خط بسته‌بندی.',
+                'image'       => 'cat-bottle-sorter.jpg',
+                'img_pos'     => 'center center',
+            ],
+            [
+                'name'        => 'میز ترافیک گردان',
+                'category'    => 'تجهیزات انتقال و میزهای ترافیک',
+                'description' => 'تجمع کنترل‌شده، هدایت چرخشی و تنظیم جریان بطری و بسته‌ها در نقاط انتقال خط تولید.',
+                'image'       => 'cat-rotary-table.jpg',
+                'img_pos'     => 'center center',
+            ],
+        ];
+
+        $result = [];
+        foreach ($samples as $idx => $item) {
+            $img = tm_resolve_image(0, 'tm-card', $item['image'], $item['name'] . ' — تصویر نمایشی');
+            $result[] = [
+                'id'              => 0,
+                'name'            => $item['name'],
+                'category'        => $item['category'],
+                'description'     => $item['description'],
+                'permalink'       => '#tm-inquiry',
+                'image_url'       => $img['url'],
+                'image_alt'       => $img['alt'],
+                'image_pos'       => $item['img_pos'],
+                'price_html'      => '',
+                'has_price'       => false,
+                'is_in_stock'     => true,
+                'is_sample'       => true,
+                'is_illustrative' => true,
+            ];
+        }
+
+        return $result;
+    }
+}
