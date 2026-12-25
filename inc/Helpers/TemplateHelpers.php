@@ -214,6 +214,14 @@ function tm_default_options(): array
         // Footer
         'footer_intro'          => 'گروه فنی تاپ ماشین (تجهیز اوژن پرهون)، طراح و سازنده ماشین‌آلات صنعتی و تجهیزات خطوط بسته‌بندی از سال ۱۳۹۰.',
         'footer_copyright'      => 'تمامی حقوق مادی و معنوی این وب‌سایت متعلق به گروه فنی تاپ ماشین (تجهیز اوژن پرهون) است.',
+
+        // Unified Blog & Archive Presentation
+        'blog_columns'          => 3,
+        'blog_posts_per_page'   => 0,
+        'blog_show_featured'    => true,
+        'blog_show_excerpt'     => true,
+        'blog_show_date'        => true,
+        'blog_show_author'      => true,
     ];
 }
 

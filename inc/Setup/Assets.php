@@ -98,6 +98,18 @@ final class Assets
             }
         }
 
+        if (
+            class_exists(\TopMachine\Blog\BlogService::class)
+            && \TopMachine\Blog\BlogService::isBlogView()
+        ) {
+            wp_enqueue_style(
+                'tm-blog',
+                TM_URI . '/assets/css/blog.css',
+                ['tm-design-system'],
+                TM_VERSION
+            );
+        }
+
         wp_enqueue_script(
             'tm-frontend',
             TM_URI . '/assets/js/top-machine.js',

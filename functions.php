@@ -29,6 +29,7 @@ $tmModules = [
     '/inc/Setup/ThemeSetup.php',
     '/inc/Setup/Assets.php',
     '/inc/Navigation/PrimaryMenuWalker.php',
+    '/inc/Blog/BlogService.php',
     '/inc/WooCommerce/CatalogService.php',
     '/inc/WooCommerce/ShopArchiveService.php',
     '/inc/WooCommerce/SingleProductService.php',
@@ -51,6 +52,7 @@ foreach ($tmModules as $tmRelPath) {
 \TopMachine\Homepage\HomepageMigrator::register();
 \TopMachine\Setup\ThemeSetup::register();
 \TopMachine\Setup\Assets::register();
+\TopMachine\Blog\BlogService::register();
 \TopMachine\WooCommerce\CatalogService::register();
 \TopMachine\WooCommerce\ShopArchiveService::register();
 \TopMachine\WooCommerce\SingleProductService::register();

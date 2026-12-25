@@ -33,7 +33,9 @@ final class VersionedCache
         add_action('set_object_terms', [self::class, 'maybeBumpOnObjectTerms'], 10, 6);
         add_action('update_option_tm_theme_options', [self::class, 'bump']);
         add_action('update_option_page_on_front', [self::class, 'bump']);
+        add_action('update_option_page_for_posts', [self::class, 'bump']);
         add_action('update_option_show_on_front', [self::class, 'bump']);
+        add_action('update_option_default_category', [self::class, 'bump']);
         add_action('update_option_default_product_cat', [self::class, 'bump']);
         add_action('added_post_meta', [self::class, 'maybeBumpOnPostMeta'], 10, 3);
         add_action('updated_post_meta', [self::class, 'maybeBumpOnPostMeta'], 10, 3);
@@ -66,7 +68,7 @@ final class VersionedCache
         $oldTtIds
     ): void {
         $tax = (string) $taxonomy;
-        if ($tax !== 'product_cat' && $tax !== 'category') {
+        if ($tax !== 'product_cat' && $tax !== 'category' && $tax !== 'post_tag') {
             return;
         }
 

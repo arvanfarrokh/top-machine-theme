@@ -236,6 +236,74 @@ final class SettingsPage
                     </div>
                 </div>
 
+                <!-- 4. Blog & Archive Presentation -->
+                <div class="postbox tm-admin-card">
+                    <h2><?php esc_html_e('۴. تنظیمات وبلاگ و آرشیو مقالات', 'top-machine'); ?></h2>
+                    <div class="tm-admin-card__body">
+                        <p class="description">
+                            <?php esc_html_e('این تنظیمات به‌صورت یکپارچه بر صفحه اصلی وبلاگ، آرشیو دسته‌بندی‌ها، برچسب‌ها، نویسندگان، آرشیو زمانی و نتایج جستجو اعمال می‌شوند.', 'top-machine'); ?>
+                        </p>
+                        <table class="form-table" role="presentation">
+                            <tr>
+                                <th><label for="tm_blog_columns"><?php esc_html_e('تعداد ستون کارت‌های مقاله (دسکتاپ)', 'top-machine'); ?></label></th>
+                                <td>
+                                    <select id="tm_blog_columns" name="tm[blog_columns]">
+                                        <option value="3" <?php selected((int) ($opts['blog_columns'] ?? 3), 3); ?>><?php esc_html_e('۳ ستونه (پیشنهادی)', 'top-machine'); ?></option>
+                                        <option value="2" <?php selected((int) ($opts['blog_columns'] ?? 3), 2); ?>><?php esc_html_e('۲ ستونه', 'top-machine'); ?></option>
+                                    </select>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th><label for="tm_blog_posts_per_page"><?php esc_html_e('تعداد مقاله در هر صفحه آرشیو', 'top-machine'); ?></label></th>
+                                <td>
+                                    <input
+                                        type="number"
+                                        id="tm_blog_posts_per_page"
+                                        name="tm[blog_posts_per_page]"
+                                        value="<?php echo esc_attr((string) (int) ($opts['blog_posts_per_page'] ?? 0)); ?>"
+                                        min="0"
+                                        max="24"
+                                        step="1"
+                                        class="small-text"
+                                        dir="ltr"
+                                    />
+                                    <p class="description"><?php esc_html_e('مقدار ۰ = استفاده از تنظیمات پیش‌فرض خواندن وردپرس (تنظیمات ← خواندن).', 'top-machine'); ?></p>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th><?php esc_html_e('نمایش اجزای کارت‌ها و صفحه وبلاگ', 'top-machine'); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label>
+                                            <input type="hidden" name="tm[blog_show_featured]" value="0" />
+                                            <input type="checkbox" name="tm[blog_show_featured]" value="1" <?php checked(! empty($opts['blog_show_featured'])); ?> />
+                                            <?php esc_html_e('نمایش جدیدترین مقاله به‌صورت ویژه در ابتدای صفحه اول وبلاگ', 'top-machine'); ?>
+                                        </label>
+                                        <br />
+                                        <label>
+                                            <input type="hidden" name="tm[blog_show_excerpt]" value="0" />
+                                            <input type="checkbox" name="tm[blog_show_excerpt]" value="1" <?php checked(! empty($opts['blog_show_excerpt'])); ?> />
+                                            <?php esc_html_e('نمایش خلاصه (چکیده) مقاله در کارت‌های آرشیو', 'top-machine'); ?>
+                                        </label>
+                                        <br />
+                                        <label>
+                                            <input type="hidden" name="tm[blog_show_date]" value="0" />
+                                            <input type="checkbox" name="tm[blog_show_date]" value="1" <?php checked(! empty($opts['blog_show_date'])); ?> />
+                                            <?php esc_html_e('نمایش تاریخ انتشار در کارت‌های آرشیو', 'top-machine'); ?>
+                                        </label>
+                                        <br />
+                                        <label>
+                                            <input type="hidden" name="tm[blog_show_author]" value="0" />
+                                            <input type="checkbox" name="tm[blog_show_author]" value="1" <?php checked(! empty($opts['blog_show_author'])); ?> />
+                                            <?php esc_html_e('نمایش نام نویسنده در کارت‌های آرشیو', 'top-machine'); ?>
+                                        </label>
+                                    </fieldset>
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
                 <?php submit_button(__('ذخیره تنظیمات سراسری', 'top-machine')); ?>
             </form>
         </div>
@@ -300,6 +368,27 @@ final class SettingsPage
         foreach ($urlFields as $field) {
             if (array_key_exists($field, $raw)) {
                 $clean[$field] = SecurityGuard::sanitizeDestinationUrl((string) $raw[$field]);
+            }
+        }
+
+        if (array_key_exists('blog_columns', $raw)) {
+            $cols                  = (int) $raw['blog_columns'];
+            $clean['blog_columns'] = ($cols === 2 || $cols === 3) ? $cols : 3;
+        }
+        if (array_key_exists('blog_posts_per_page', $raw)) {
+            $perPage                      = max(0, min(24, (int) $raw['blog_posts_per_page']));
+            $clean['blog_posts_per_page'] = $perPage;
+        }
+
+        $boolFields = [
+            'blog_show_featured',
+            'blog_show_excerpt',
+            'blog_show_date',
+            'blog_show_author',
+        ];
+        foreach ($boolFields as $field) {
+            if (array_key_exists($field, $raw)) {
+                $clean[$field] = (string) $raw[$field] === '1';
             }
         }
 
