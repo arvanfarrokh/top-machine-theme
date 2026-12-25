@@ -21,6 +21,7 @@ declare(strict_types=1);
 namespace TopMachine\WooCommerce;
 
 use TopMachine\Performance\VersionedCache;
+use TopMachine\SEO\SeoManager;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -66,8 +67,13 @@ final class ShopArchiveService
         // Remove unused sidebar hook on product archives.
         remove_action('woocommerce_sidebar', 'woocommerce_get_sidebar', 10);
 
-        // Semantic RTL breadcrumbs consistent with the Single Product page.
+        // Semantic RTL breadcrumbs: yield to active SEO plugin when enabled to avoid
+        // duplicate breadcrumb markup or BreadcrumbList JSON-LD; otherwise style WooCommerce's native trail.
         add_filter('woocommerce_breadcrumb_defaults', [self::class, 'filterBreadcrumbDefaults']);
+        if (class_exists(SeoManager::class) && SeoManager::seoPluginManagesBreadcrumbs()) {
+            remove_action('woocommerce_before_main_content', 'woocommerce_breadcrumb', 20);
+            add_action('woocommerce_before_main_content', [self::class, 'renderDelegatedBreadcrumbs'], 20);
+        }
 
         // Factual introductory context on main shop when Shop page editor content is empty.
         add_action('woocommerce_archive_description', [self::class, 'renderDefaultShopIntro'], 15);
@@ -117,19 +123,35 @@ final class ShopArchiveService
     /**
      * Customize WooCommerce native breadcrumb wrapper for semantic RTL markup.
      *
-     * @param array<string, mixed> $defaults
+     * @param mixed $defaults
      * @return array<string, mixed>
      */
-    public static function filterBreadcrumbDefaults(array $defaults): array
+    public static function filterBreadcrumbDefaults(mixed $defaults): array
     {
-        $defaults['delimiter']   = '<li class="tm-breadcrumb__sep" aria-hidden="true">‹</li>';
-        $defaults['wrap_before'] = '<nav class="tm-breadcrumb" aria-label="' . esc_attr__('مسیر صفحه', 'top-machine') . '"><ol class="tm-breadcrumb__list">';
-        $defaults['wrap_after']  = '</ol></nav>';
-        $defaults['before']      = '<li class="tm-breadcrumb__item">';
-        $defaults['after']       = '</li>';
-        $defaults['home']        = __('خانه', 'top-machine');
+        $args                = is_array($defaults) ? $defaults : [];
+        $args['delimiter']   = '<li class="tm-breadcrumb__sep" aria-hidden="true">‹</li>';
+        $args['wrap_before'] = '<nav class="tm-breadcrumb" aria-label="' . esc_attr__('مسیر صفحه', 'top-machine') . '"><ol class="tm-breadcrumb__list">';
+        $args['wrap_after']  = '</ol></nav>';
+        $args['before']      = '<li class="tm-breadcrumb__item">';
+        $args['after']       = '</li>';
+        $args['home']        = __('خانه', 'top-machine');
 
-        return $defaults;
+        return $args;
+    }
+
+    /**
+     * Output SEO plugin breadcrumbs when enabled, falling back safely to native
+     * WooCommerce breadcrumbs if the plugin returns empty markup.
+     */
+    public static function renderDelegatedBreadcrumbs(): void
+    {
+        if (class_exists(SeoManager::class) && SeoManager::renderPluginBreadcrumbs()) {
+            return;
+        }
+
+        if (function_exists('woocommerce_breadcrumb')) {
+            woocommerce_breadcrumb();
+        }
     }
 
     /**
@@ -242,18 +264,19 @@ final class ShopArchiveService
     /**
      * Add Top Machine card classes onto native WooCommerce loop `<li>` items.
      *
-     * @param array<int, string> $classes
-     * @param mixed              $product
+     * @param mixed $classes
+     * @param mixed $product
      * @return array<int, string>
      */
-    public static function filterProductCardClasses(array $classes, mixed $product = null): array
+    public static function filterProductCardClasses(mixed $classes, mixed $product = null): array
     {
+        $list = is_array($classes) ? $classes : [];
         if ($product instanceof \WC_Product) {
-            $classes[] = 'tm-product-card';
-            $classes[] = 'tm-shop-card';
+            $list[] = 'tm-product-card';
+            $list[] = 'tm-shop-card';
         }
 
-        return $classes;
+        return $list;
     }
 
     public static function openCardMedia(): void
@@ -275,19 +298,28 @@ final class ShopArchiveService
         $permalink = $product->get_permalink();
         $name      = $product->get_name();
         $imageId   = (int) $product->get_image_id();
-        $img       = tm_render_image(
+        $loopPos   = function_exists('wc_get_loop_prop') ? (int) wc_get_loop_prop('loop') : 0;
+        $isLcp     = $loopPos === 1;
+        $imgAttrs  = [
+            'class'    => 'tm-product-card__img',
+            'width'    => 640,
+            'height'   => 480,
+            'decoding' => $isLcp ? 'sync' : 'async',
+            'sizes'    => '(max-width: 767px) 100vw, (max-width: 1023px) 50vw, (max-width: 1180px) 33vw, 25vw',
+        ];
+        if ($isLcp) {
+            $imgAttrs['loading']       = 'eager';
+            $imgAttrs['fetchpriority'] = 'high';
+        } else {
+            $imgAttrs['loading'] = 'lazy';
+        }
+
+        $img = tm_render_image(
             $imageId,
             'tm-card',
             '',
             $name,
-            [
-                'class'    => 'tm-product-card__img',
-                'width'    => 640,
-                'height'   => 480,
-                'loading'  => 'lazy',
-                'decoding' => 'async',
-                'sizes'    => '(max-width: 767px) 100vw, (max-width: 1023px) 50vw, (max-width: 1180px) 33vw, 25vw',
-            ]
+            $imgAttrs
         );
         ?>
         <a class="tm-product-card__media-link" href="<?php echo esc_url($permalink); ?>" tabindex="-1" aria-hidden="true">
@@ -492,15 +524,16 @@ final class ShopArchiveService
     /**
      * Set clean RTL previous/next labels on WooCommerce native pagination.
      *
-     * @param array<string, mixed> $args
+     * @param mixed $args
      * @return array<string, mixed>
      */
-    public static function filterPaginationArgs(array $args): array
+    public static function filterPaginationArgs(mixed $args): array
     {
-        $args['prev_text'] = '<span aria-hidden="true">&rarr;</span><span class="screen-reader-text">' . esc_html__('صفحه قبلی', 'top-machine') . '</span>';
-        $args['next_text'] = '<span aria-hidden="true">&larr;</span><span class="screen-reader-text">' . esc_html__('صفحه بعدی', 'top-machine') . '</span>';
+        $pagination              = is_array($args) ? $args : [];
+        $pagination['prev_text'] = '<span aria-hidden="true">&rarr;</span><span class="screen-reader-text">' . esc_html__('صفحه قبلی', 'top-machine') . '</span>';
+        $pagination['next_text'] = '<span aria-hidden="true">&larr;</span><span class="screen-reader-text">' . esc_html__('صفحه بعدی', 'top-machine') . '</span>';
 
-        return $args;
+        return $pagination;
     }
 
     /**

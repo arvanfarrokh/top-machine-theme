@@ -22,6 +22,8 @@ declare(strict_types=1);
 
 namespace TopMachine\WooCommerce;
 
+use TopMachine\SEO\SeoManager;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -50,9 +52,14 @@ final class SingleProductService
         // Remove unused sidebar hook on single product pages.
         remove_action('woocommerce_sidebar', 'woocommerce_get_sidebar', 10);
 
-        // Section A — Semantic RTL Breadcrumbs (native WooCommerce hook & schema).
+        // Section A — Semantic RTL Breadcrumbs: yield to active SEO plugin when enabled
+        // to prevent duplicate breadcrumb markup or BreadcrumbList JSON-LD.
         add_filter('woocommerce_breadcrumb_defaults', [self::class, 'filterBreadcrumbDefaults']);
         add_filter('woocommerce_get_breadcrumb', [self::class, 'filterBreadcrumbTrail'], 20, 2);
+        if (class_exists(SeoManager::class) && SeoManager::seoPluginManagesBreadcrumbs()) {
+            remove_action('woocommerce_before_main_content', 'woocommerce_breadcrumb', 20);
+            add_action('woocommerce_before_main_content', [self::class, 'renderDelegatedBreadcrumbs'], 20);
+        }
 
         // Section B — Main 2-column industrial showcase wrapper & LCP optimization.
         add_filter('woocommerce_gallery_image_html_attachment_image_params', [self::class, 'optimizeGalleryImageParams'], 10, 4);
@@ -91,33 +98,49 @@ final class SingleProductService
     /**
      * Customize WooCommerce native breadcrumb wrapper for semantic RTL markup.
      *
-     * @param array<string, mixed> $defaults
+     * @param mixed $defaults
      * @return array<string, mixed>
      */
-    public static function filterBreadcrumbDefaults(array $defaults): array
+    public static function filterBreadcrumbDefaults(mixed $defaults): array
     {
-        $defaults['delimiter']   = '<li class="tm-breadcrumb__sep" aria-hidden="true">‹</li>';
-        $defaults['wrap_before'] = '<nav class="tm-breadcrumb" aria-label="' . esc_attr__('مسیر صفحه', 'top-machine') . '"><ol class="tm-breadcrumb__list">';
-        $defaults['wrap_after']  = '</ol></nav>';
-        $defaults['before']      = '<li class="tm-breadcrumb__item">';
-        $defaults['after']       = '</li>';
-        $defaults['home']        = __('خانه', 'top-machine');
+        $args                = is_array($defaults) ? $defaults : [];
+        $args['delimiter']   = '<li class="tm-breadcrumb__sep" aria-hidden="true">‹</li>';
+        $args['wrap_before'] = '<nav class="tm-breadcrumb" aria-label="' . esc_attr__('مسیر صفحه', 'top-machine') . '"><ol class="tm-breadcrumb__list">';
+        $args['wrap_after']  = '</ol></nav>';
+        $args['before']      = '<li class="tm-breadcrumb__item">';
+        $args['after']       = '</li>';
+        $args['home']        = __('خانه', 'top-machine');
 
-        return $defaults;
+        return $args;
+    }
+
+    /**
+     * Output SEO plugin breadcrumbs when enabled, falling back safely to native
+     * WooCommerce breadcrumbs if the plugin returns empty markup.
+     */
+    public static function renderDelegatedBreadcrumbs(): void
+    {
+        if (class_exists(SeoManager::class) && SeoManager::renderPluginBreadcrumbs()) {
+            return;
+        }
+
+        if (function_exists('woocommerce_breadcrumb')) {
+            woocommerce_breadcrumb();
+        }
     }
 
     /**
      * Ensure the «محصولات» catalog link appears cleanly in the product breadcrumb
      * trail when WooCommerce does not already prepend the shop archive crumb.
      *
-     * @param array<int, array{0: string, 1: string}> $crumbs
-     * @param mixed                                   $breadcrumb
+     * @param mixed $crumbs
+     * @param mixed $breadcrumb
      * @return array<int, array{0: string, 1: string}>
      */
-    public static function filterBreadcrumbTrail(array $crumbs, mixed $breadcrumb = null): array
+    public static function filterBreadcrumbTrail(mixed $crumbs, mixed $breadcrumb = null): array
     {
-        if (count($crumbs) < 2) {
-            return $crumbs;
+        if (! is_array($crumbs) || count($crumbs) < 2) {
+            return is_array($crumbs) ? $crumbs : [];
         }
 
         $productsUrl = tm_get_products_url();
@@ -127,7 +150,7 @@ final class SingleProductService
 
         $normalizedTarget = untrailingslashit($productsUrl);
         foreach ($crumbs as $crumb) {
-            if (isset($crumb[1]) && untrailingslashit((string) $crumb[1]) === $normalizedTarget) {
+            if (is_array($crumb) && isset($crumb[1]) && untrailingslashit((string) $crumb[1]) === $normalizedTarget) {
                 return $crumbs;
             }
         }
@@ -142,28 +165,30 @@ final class SingleProductService
      * Optimize above-the-fold main gallery image for LCP while keeping secondary
      * gallery images lazy-loaded.
      *
-     * @param array<string, mixed> $attrs
-     * @param mixed                $attachmentId
-     * @param mixed                $imageSize
-     * @param mixed                $mainImage
+     * @param mixed $attrs
+     * @param mixed $attachmentId
+     * @param mixed $imageSize
+     * @param mixed $mainImage
      * @return array<string, mixed>
      */
     public static function optimizeGalleryImageParams(
-        array $attrs,
+        mixed $attrs,
         mixed $attachmentId = 0,
         mixed $imageSize = '',
         mixed $mainImage = false
     ): array {
+        $params = is_array($attrs) ? $attrs : [];
+
         if ((bool) $mainImage) {
-            $attrs['loading']       = 'eager';
-            $attrs['fetchpriority'] = 'high';
-            $attrs['decoding']      = 'sync';
+            $params['loading']       = 'eager';
+            $params['fetchpriority'] = 'high';
+            $params['decoding']      = 'sync';
         } else {
-            $attrs['loading']  = 'lazy';
-            $attrs['decoding'] = 'async';
+            $params['loading']  = 'lazy';
+            $params['decoding'] = 'async';
         }
 
-        return $attrs;
+        return $params;
     }
 
     public static function openHeroWrapper(): void
@@ -480,15 +505,18 @@ final class SingleProductService
      * Refine native WooCommerce product tabs with clear Persian industrial labels
      * and suppress empty tabs while preserving all third-party plugin tabs.
      *
-     * @param array<string, array<string, mixed>> $tabs
+     * @param mixed $tabs
      * @return array<string, array<string, mixed>>
      */
-    public static function filterProductTabs(array $tabs): array
+    public static function filterProductTabs(mixed $tabs): array
     {
-        $product = self::getCurrentProduct();
+        $resolvedTabs = is_array($tabs) ? $tabs : [];
+        $product      = self::getCurrentProduct();
         if (! $product instanceof \WC_Product) {
-            return $tabs;
+            return $resolvedTabs;
         }
+
+        $tabs = $resolvedTabs;
 
         if (isset($tabs['description'])) {
             $descPlain = trim(wp_strip_all_tags((string) $product->get_description()));

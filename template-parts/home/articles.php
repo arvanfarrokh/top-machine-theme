@@ -105,7 +105,7 @@ $suggestedTopics = [
                     $excerpt   = trim(wp_strip_all_tags(get_the_excerpt($postId)));
                     ?>
                     <article class="tm-article-card">
-                        <a class="tm-article-card__media" href="<?php the_permalink(); ?>">
+                        <a class="tm-article-card__media" href="<?php the_permalink(); ?>" tabindex="-1" aria-hidden="true">
                             <?php if (is_string($thumbHtml) && $thumbHtml !== '') : ?>
                                 <?php echo $thumbHtml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                             <?php else : ?>

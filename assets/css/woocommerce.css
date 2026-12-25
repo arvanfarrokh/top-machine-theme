@@ -135,6 +135,29 @@
   user-select: none;
 }
 
+.tm-breadcrumb--plugin,
+.tm-breadcrumb--plugin p,
+.tm-breadcrumb--plugin nav {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--tm-muted);
+  line-height: 1.7;
+}
+
+.tm-breadcrumb--plugin a {
+  color: var(--tm-slate);
+}
+
+.tm-breadcrumb--plugin a:hover {
+  color: var(--tm-orange);
+}
+
+.tm-breadcrumb--plugin .last,
+.tm-breadcrumb--plugin .breadcrumb_last {
+  color: var(--tm-navy);
+  font-weight: 600;
+}
+
 /* ============================================================================
  * 3. SECTION B — MAIN PRODUCT SHOWCASE (2-COLUMN RTL INDUSTRIAL LAYOUT)
  * ========================================================================== */

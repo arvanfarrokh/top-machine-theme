@@ -60,6 +60,29 @@
   user-select: none;
 }
 
+.tm-blog-main .tm-breadcrumb--plugin,
+.tm-blog-main .tm-breadcrumb--plugin p,
+.tm-blog-main .tm-breadcrumb--plugin nav {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--tm-muted);
+  line-height: 1.7;
+}
+
+.tm-blog-main .tm-breadcrumb--plugin a {
+  color: var(--tm-slate);
+}
+
+.tm-blog-main .tm-breadcrumb--plugin a:hover {
+  color: var(--tm-orange);
+}
+
+.tm-blog-main .tm-breadcrumb--plugin .last,
+.tm-blog-main .tm-breadcrumb--plugin .breadcrumb_last {
+  color: var(--tm-navy);
+  font-weight: 600;
+}
+
 /* ============================================================================
  * 2. ARCHIVE HEADER, INLINE SEARCH & AUTHOR HEADER
  * ========================================================================== */

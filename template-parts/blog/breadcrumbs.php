@@ -15,6 +15,11 @@ if (! defined('ABSPATH')) {
 }
 
 use TopMachine\Blog\BlogService;
+use TopMachine\SEO\SeoManager;
+
+if (class_exists(SeoManager::class) && SeoManager::renderPluginBreadcrumbs()) {
+    return;
+}
 
 $args   = is_array($args ?? null) ? $args : [];
 $crumbs = is_array($args['crumbs'] ?? null) ? $args['crumbs'] : BlogService::getBreadcrumbs();

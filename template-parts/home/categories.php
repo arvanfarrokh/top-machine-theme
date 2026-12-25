@@ -59,7 +59,7 @@ if (empty($categories)) {
                 );
                 ?>
                 <article class="tm-cat-card<?php echo $isWide ? ' tm-cat-card--wide' : ''; ?>">
-                    <a class="tm-cat-card__media" href="<?php echo esc_url((string) $cat['url']); ?>">
+                    <a class="tm-cat-card__media" href="<?php echo esc_url((string) $cat['url']); ?>" tabindex="-1" aria-hidden="true">
                         <?php if ($catImg['html'] !== '') : ?>
                             <?php echo $catImg['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                         <?php endif; ?>
