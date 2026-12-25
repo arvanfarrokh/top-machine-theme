@@ -60,6 +60,32 @@ final class Assets
             TM_VERSION
         );
 
+        if (
+            class_exists('WooCommerce')
+            && function_exists('is_woocommerce')
+            && (is_woocommerce() || is_cart() || is_checkout() || is_account_page())
+        ) {
+            wp_enqueue_style(
+                'tm-woocommerce',
+                TM_URI . '/assets/css/woocommerce.css',
+                ['tm-design-system'],
+                TM_VERSION
+            );
+
+            if (function_exists('is_product') && is_product()) {
+                wp_enqueue_script(
+                    'tm-woocommerce-product',
+                    TM_URI . '/assets/js/woocommerce-product.js',
+                    [],
+                    TM_VERSION,
+                    [
+                        'in_footer' => true,
+                        'strategy'  => 'defer',
+                    ]
+                );
+            }
+        }
+
         wp_enqueue_script(
             'tm-frontend',
             TM_URI . '/assets/js/top-machine.js',

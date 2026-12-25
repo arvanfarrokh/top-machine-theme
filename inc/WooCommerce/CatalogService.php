@@ -287,25 +287,33 @@ final class CatalogService
     }
 
     /**
+     * Determine whether a real WC_Product has a verified, positive price
+     * (supporting both simple and variable products).
+     */
+    public static function hasVerifiedPrice(\WC_Product $product): bool
+    {
+        if ($product->is_type('variable') && $product instanceof \WC_Product_Variable) {
+            $minPrice = $product->get_variation_price('min', true);
+            return $minPrice !== '' && (float) $minPrice > 0;
+        }
+
+        $rawPrice = $product->get_price();
+        return $rawPrice !== '' && (float) $rawPrice > 0;
+    }
+
+    /**
      * Normalize a real WC_Product (simple or variable) into a clean template DTO.
      * Never fabricates missing prices or stock claims.
      *
      * @return array<string, mixed>
      */
-    private static function presentProduct(\WC_Product $product): array
+    public static function presentProduct(\WC_Product $product): array
     {
         $productId = $product->get_id();
         $cats      = wp_get_post_terms($productId, 'product_cat', ['fields' => 'names']);
         $catLabel  = (is_array($cats) && ! is_wp_error($cats) && ! empty($cats)) ? (string) $cats[0] : __('ماشین‌آلات بسته‌بندی', 'top-machine');
 
-        $hasVerifiedPrice = false;
-        if ($product->is_type('variable') && $product instanceof \WC_Product_Variable) {
-            $minPrice         = $product->get_variation_price('min', true);
-            $hasVerifiedPrice = $minPrice !== '' && (float) $minPrice > 0;
-        } else {
-            $rawPrice         = $product->get_price();
-            $hasVerifiedPrice = $rawPrice !== '' && (float) $rawPrice > 0;
-        }
+        $hasVerifiedPrice = self::hasVerifiedPrice($product);
 
         $shortDesc = trim(wp_strip_all_tags((string) $product->get_short_description()));
         if ($shortDesc === '') {

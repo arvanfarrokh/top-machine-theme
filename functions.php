@@ -30,6 +30,7 @@ $tmModules = [
     '/inc/Setup/Assets.php',
     '/inc/Navigation/PrimaryMenuWalker.php',
     '/inc/WooCommerce/CatalogService.php',
+    '/inc/WooCommerce/SingleProductService.php',
     '/inc/Integrations/InquiryHandler.php',
     '/inc/Admin/HomepageMetaBox.php',
     '/inc/Admin/SettingsPage.php',
@@ -50,6 +51,7 @@ foreach ($tmModules as $tmRelPath) {
 \TopMachine\Setup\ThemeSetup::register();
 \TopMachine\Setup\Assets::register();
 \TopMachine\WooCommerce\CatalogService::register();
+\TopMachine\WooCommerce\SingleProductService::register();
 \TopMachine\Integrations\InquiryHandler::register();
 \TopMachine\Admin\HomepageMetaBox::register();
 \TopMachine\Admin\SettingsPage::register();
