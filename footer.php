@@ -96,9 +96,9 @@ $defaultFooterProducts = [
                         <ul class="tm-footer__list">
                             <li><a href="<?php echo esc_url(home_url('/')); ?>"><?php esc_html_e('صفحه اصلی', 'top-machine'); ?></a></li>
                             <li><a href="<?php echo esc_url($productsUrl); ?>"><?php esc_html_e('محصولات', 'top-machine'); ?></a></li>
-                            <li><a href="<?php echo esc_url((string) tm_option('nav_services_url', '#tm-engineering')); ?>"><?php esc_html_e('خدمات', 'top-machine'); ?></a></li>
-                            <li><a href="<?php echo esc_url((string) tm_option('nav_about_url', '#tm-about')); ?>"><?php esc_html_e('درباره ما', 'top-machine'); ?></a></li>
-                            <li><a href="<?php echo esc_url((string) tm_option('nav_contact_url', '#tm-cta')); ?>"><?php esc_html_e('تماس با ما', 'top-machine'); ?></a></li>
+                            <li><a href="<?php echo esc_url(tm_resolve_nav_url((string) tm_option('nav_services_url', '#tm-engineering'), '#tm-engineering')); ?>"><?php esc_html_e('خدمات', 'top-machine'); ?></a></li>
+                            <li><a href="<?php echo esc_url(tm_resolve_nav_url((string) tm_option('nav_about_url', '#tm-about'), '#tm-about')); ?>"><?php esc_html_e('درباره ما', 'top-machine'); ?></a></li>
+                            <li><a href="<?php echo esc_url(tm_resolve_nav_url((string) tm_option('nav_contact_url', '#tm-cta'), '#tm-cta')); ?>"><?php esc_html_e('تماس با ما', 'top-machine'); ?></a></li>
                         </ul>
                         <?php
                     }

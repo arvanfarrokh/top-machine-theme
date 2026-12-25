@@ -64,7 +64,7 @@ if ($isSearch && $searchTerm !== '') {
 
     <div class="tm-empty-box__actions tm-shop-empty__actions">
         <?php if (($isSearch || $isTaxonomy) && $shopUrl !== '') : ?>
-            <a class="tm-btn tm-btn--navy" href="<?php echo esc_url($shopUrl); ?>">
+            <a class="tm-btn tm-btn--secondary" href="<?php echo esc_url($shopUrl); ?>">
                 <span><?php esc_html_e('مشاهده همه محصولات', 'top-machine'); ?></span>
                 <?php echo tm_icon('arrow-left', 16); ?>
             </a>

@@ -185,7 +185,7 @@ function tm_get_default_nav_items(): array
     foreach ($categories as $cat) {
         $catChildren[] = [
             'label' => (string) $cat['title'],
-            'url'   => (string) $cat['url'],
+            'url'   => tm_resolve_nav_url((string) $cat['url']),
         ];
     }
 
@@ -204,25 +204,25 @@ function tm_get_default_nav_items(): array
         ],
         [
             'label'    => __('خدمات', 'top-machine'),
-            'url'      => (string) tm_option('nav_services_url', '#tm-engineering'),
+            'url'      => tm_resolve_nav_url((string) tm_option('nav_services_url', '#tm-engineering'), '#tm-engineering'),
             'current'  => false,
             'children' => [],
         ],
         [
             'label'    => __('پروژه‌ها', 'top-machine'),
-            'url'      => (string) tm_option('nav_projects_url', '#tm-process'),
+            'url'      => tm_resolve_nav_url((string) tm_option('nav_projects_url', '#tm-process'), '#tm-process'),
             'current'  => false,
             'children' => [],
         ],
         [
             'label'    => __('درباره ما', 'top-machine'),
-            'url'      => (string) tm_option('nav_about_url', '#tm-about'),
+            'url'      => tm_resolve_nav_url((string) tm_option('nav_about_url', '#tm-about'), '#tm-about'),
             'current'  => false,
             'children' => [],
         ],
         [
             'label'    => __('تماس با ما', 'top-machine'),
-            'url'      => (string) tm_option('nav_contact_url', '#tm-cta'),
+            'url'      => tm_resolve_nav_url((string) tm_option('nav_contact_url', '#tm-cta'), '#tm-cta'),
             'current'  => false,
             'children' => [],
         ],

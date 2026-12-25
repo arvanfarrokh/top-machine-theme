@@ -260,13 +260,36 @@ function tm_option(string $key, mixed $fallback = null): mixed
 }
 
 /**
+ * Resolve a navigation URL so homepage fragment anchors (`#section`) stay in-page
+ * on the front page and resolve to `home_url('/#section')` on internal pages.
+ * Absolute URLs and relative paths are returned unchanged.
+ */
+function tm_resolve_nav_url(string $url, string $defaultAnchor = ''): string
+{
+    $resolved = trim($url);
+    if ($resolved === '') {
+        $resolved = trim($defaultAnchor);
+    }
+
+    if ($resolved === '') {
+        return home_url('/');
+    }
+
+    if (str_starts_with($resolved, '#')) {
+        return is_front_page() ? $resolved : home_url('/' . $resolved);
+    }
+
+    return $resolved;
+}
+
+/**
  * Resolve the primary products destination (real WooCommerce shop page when active, else configured URL or homepage anchor).
  */
 function tm_get_products_url(): string
 {
     $configured = trim((string) tm_option('nav_products_url', ''));
     if ($configured !== '') {
-        return $configured;
+        return tm_resolve_nav_url($configured);
     }
 
     if (class_exists('WooCommerce') && function_exists('wc_get_page_permalink')) {
@@ -276,7 +299,7 @@ function tm_get_products_url(): string
         }
     }
 
-    return is_front_page() ? '#tm-featured-products' : home_url('/#tm-featured-products');
+    return tm_resolve_nav_url('#tm-featured-products');
 }
 
 /**
@@ -286,7 +309,7 @@ function tm_get_blog_url(): string
 {
     $configured = trim((string) tm_option('nav_blog_url', ''));
     if ($configured !== '') {
-        return $configured;
+        return tm_resolve_nav_url($configured);
     }
 
     $postsPageId = (int) get_option('page_for_posts');
@@ -297,7 +320,7 @@ function tm_get_blog_url(): string
         }
     }
 
-    return is_front_page() ? '#tm-articles' : home_url('/#tm-articles');
+    return tm_resolve_nav_url('#tm-articles');
 }
 
 /**

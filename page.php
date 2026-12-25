@@ -1,6 +1,6 @@
 <?php
 /**
- * Top Machine — Minimal Standard Page Template (extensible foundation for Phase 2 internal pages).
+ * Top Machine — Standard Page Template.
  *
  * @package TopMachine
  */

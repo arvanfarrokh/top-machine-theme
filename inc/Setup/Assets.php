@@ -2,8 +2,8 @@
 /**
  * Top Machine — Asset Manager (Typography, Industrial Design System & Vanilla JS).
  *
- * Enqueues Vazirmatn + Plus Jakarta Sans, single semantic stylesheet, and deferred
- * vanilla JavaScript with zero jQuery or external framework bloat.
+ * Enqueues local self-hosted Vazirmatn typography, semantic stylesheets, and deferred
+ * vanilla JavaScript with zero external font requests, jQuery, or framework bloat.
  *
  * @package TopMachine\Setup
  */
@@ -18,45 +18,30 @@ if (! defined('ABSPATH')) {
 
 final class Assets
 {
-    public const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Vazirmatn:wght@400;500;600;700;800&display=swap';
-
     public static function register(): void
     {
-        add_filter('wp_resource_hints', [self::class, 'addResourceHints'], 10, 2);
         add_action('wp_enqueue_scripts', [self::class, 'enqueueFrontend'], 20);
         add_action('init', [self::class, 'cleanupEmojiAssets']);
     }
 
-    /**
-     * @param array<int, string|array<string, string>> $urls
-     * @return array<int, string|array<string, string>>
-     */
-    public static function addResourceHints(array $urls, string $relationType): array
-    {
-        if ($relationType === 'preconnect' && ! file_exists(TM_DIR . '/assets/fonts/vazirmatn.css')) {
-            $urls[] = 'https://fonts.googleapis.com';
-            $urls[] = [
-                'href'        => 'https://fonts.gstatic.com',
-                'crossorigin' => 'anonymous',
-            ];
-        }
-        return $urls;
-    }
-
     public static function enqueueFrontend(): void
     {
-        // Prefer local self-hosted Vazirmatn stylesheet if provided by site owner in /assets/fonts/vazirmatn.css
+        $designDeps    = [];
         $localFontPath = TM_DIR . '/assets/fonts/vazirmatn.css';
         if (file_exists($localFontPath)) {
-            wp_enqueue_style('tm-fonts', TM_URI . '/assets/fonts/vazirmatn.css', [], TM_VERSION);
-        } else {
-            wp_enqueue_style('tm-fonts', self::FONTS_URL, [], null);
+            wp_enqueue_style(
+                'tm-fonts',
+                TM_URI . '/assets/fonts/vazirmatn.css',
+                [],
+                TM_VERSION
+            );
+            $designDeps[] = 'tm-fonts';
         }
 
         wp_enqueue_style(
             'tm-design-system',
             TM_URI . '/assets/css/top-machine.css',
-            ['tm-fonts'],
+            $designDeps,
             TM_VERSION
         );
 
