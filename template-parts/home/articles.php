@@ -15,19 +15,40 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-$heading    = (string) tm_option('articles_heading', 'دانش و تازه‌های صنعت بسته‌بندی');
-$subtitle   = (string) tm_option('articles_subtitle', 'مطالب تخصصی، معرفی تجهیزات و راهکارهایی برای شناخت بهتر ماشین‌آلات صنعتی');
-$showTopics = (bool) tm_option('articles_show_topics', true);
+use TopMachine\Homepage\HomepageRepository;
 
-$query = new \WP_Query([
+$art        = HomepageRepository::getArticlesData();
+$heading    = trim((string) ($art['heading'] ?? 'دانش و تازه‌های صنعت بسته‌بندی'));
+$subtitle   = trim((string) ($art['subtitle'] ?? ''));
+$count      = max(1, min(12, absint($art['count'] ?? 3)));
+$orderbyKey = (string) ($art['orderby'] ?? 'date_desc');
+$categoryId = absint($art['category_id'] ?? 0);
+$ctaLabel   = trim((string) ($art['cta_label'] ?? __('مشاهده همه مقالات', 'top-machine')));
+$showTopics = ! empty($art['show_topics']);
+
+[$orderby, $order] = match ($orderbyKey) {
+    'date_asc'      => ['date', 'ASC'],
+    'modified_desc' => ['modified', 'DESC'],
+    'title_asc'     => ['title', 'ASC'],
+    default         => ['date', 'DESC'],
+};
+
+$queryArgs = [
     'post_type'           => 'post',
     'post_status'         => 'publish',
-    'posts_per_page'      => 3,
+    'posts_per_page'      => $count,
+    'orderby'             => $orderby,
+    'order'               => $order,
     'ignore_sticky_posts' => true,
     'no_found_rows'       => true,
     'has_password'        => false,
-]);
+];
 
+if ($categoryId > 0) {
+    $queryArgs['cat'] = $categoryId;
+}
+
+$query        = new \WP_Query($queryArgs);
 $hasRealPosts = $query->have_posts();
 
 if (! $hasRealPosts && ! $showTopics) {
@@ -62,9 +83,9 @@ $suggestedTopics = [
                     <p class="tm-section-subtitle"><?php echo esc_html($subtitle); ?></p>
                 <?php endif; ?>
             </div>
-            <?php if ($hasRealPosts) : ?>
+            <?php if ($hasRealPosts && $ctaLabel !== '') : ?>
                 <a class="tm-link-more" href="<?php echo esc_url(tm_get_blog_url()); ?>">
-                    <span><?php esc_html_e('مشاهده همه مقالات', 'top-machine'); ?></span>
+                    <span><?php echo esc_html($ctaLabel); ?></span>
                     <?php echo tm_icon('arrow-left', 16); ?>
                 </a>
             <?php endif; ?>
@@ -74,21 +95,19 @@ $suggestedTopics = [
             <?php if ($hasRealPosts) : ?>
                 <?php while ($query->have_posts()) :
                     $query->the_post();
-                    $postId   = (int) get_the_ID();
-                    $thumbUrl = has_post_thumbnail($postId) ? (string) get_the_post_thumbnail_url($postId, 'tm-card') : '';
-                    $excerpt  = trim(wp_strip_all_tags(get_the_excerpt($postId)));
+                    $postId    = (int) get_the_ID();
+                    $thumbId   = (int) get_post_thumbnail_id($postId);
+                    $thumbHtml = $thumbId > 0 ? wp_get_attachment_image($thumbId, 'tm-card', false, [
+                        'loading'  => 'lazy',
+                        'decoding' => 'async',
+                        'sizes'    => '(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 33vw',
+                    ]) : '';
+                    $excerpt   = trim(wp_strip_all_tags(get_the_excerpt($postId)));
                     ?>
                     <article class="tm-article-card">
                         <a class="tm-article-card__media" href="<?php the_permalink(); ?>">
-                            <?php if ($thumbUrl !== '') : ?>
-                                <img
-                                    src="<?php echo esc_url($thumbUrl); ?>"
-                                    alt="<?php echo esc_attr(get_the_title($postId)); ?>"
-                                    width="640"
-                                    height="420"
-                                    loading="lazy"
-                                    decoding="async"
-                                />
+                            <?php if (is_string($thumbHtml) && $thumbHtml !== '') : ?>
+                                <?php echo $thumbHtml; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                             <?php else : ?>
                                 <div class="tm-article-card__placeholder" aria-hidden="true">
                                     <?php echo tm_icon('compass', 32); ?>
@@ -117,19 +136,17 @@ $suggestedTopics = [
                 <?php wp_reset_postdata(); ?>
             <?php else : ?>
                 <?php foreach ($suggestedTopics as $topic) :
-                    $img = tm_resolve_image(0, 'tm-card', $topic['image'], $topic['title']);
+                    $img = tm_render_image(0, 'tm-card', $topic['image'], $topic['title'], [
+                        'width'    => 640,
+                        'height'   => 420,
+                        'loading'  => 'lazy',
+                        'decoding' => 'async',
+                    ]);
                     ?>
                     <article class="tm-article-card tm-article-card--topic">
                         <div class="tm-article-card__media">
-                            <?php if ($img['url'] !== '') : ?>
-                                <img
-                                    src="<?php echo esc_url($img['url']); ?>"
-                                    alt="<?php echo esc_attr($img['alt']); ?>"
-                                    width="640"
-                                    height="420"
-                                    loading="lazy"
-                                    decoding="async"
-                                />
+                            <?php if ($img['html'] !== '') : ?>
+                                <?php echo $img['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                             <?php endif; ?>
                         </div>
                         <div class="tm-article-card__body">

@@ -15,13 +15,16 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+use TopMachine\Homepage\HomepageRepository;
 use TopMachine\WooCommerce\CatalogService;
 
-$heading  = (string) tm_option('products_heading', 'محصولات پرفروش و تخصصی تاپ ماشین');
-$subtitle = (string) tm_option('products_subtitle', 'انتخابی دقیق برای افزایش سرعت، کیفیت و بهره‌وری خطوط بسته‌بندی');
-$catalog  = CatalogService::getFeaturedProducts();
-$items    = $catalog['items'];
-$source   = $catalog['source'];
+$prodConfig = HomepageRepository::getProductsData();
+$heading    = trim((string) ($prodConfig['heading'] ?? 'محصولات پرفروش و تخصصی تاپ ماشین'));
+$subtitle   = trim((string) ($prodConfig['subtitle'] ?? ''));
+$ctaLabel   = trim((string) ($prodConfig['cta_label'] ?? __('ورود به کاتالوگ محصولات', 'top-machine')));
+$catalog    = CatalogService::getFeaturedProducts();
+$items      = $catalog['items'];
+$source     = $catalog['source'];
 
 if (empty($items)) {
     return;
@@ -36,9 +39,9 @@ if (empty($items)) {
                     <p class="tm-section-subtitle"><?php echo esc_html($subtitle); ?></p>
                 <?php endif; ?>
             </div>
-            <?php if ($source === 'woocommerce') : ?>
+            <?php if ($source === 'woocommerce' && $ctaLabel !== '') : ?>
                 <a class="tm-link-more" href="<?php echo esc_url(tm_get_products_url()); ?>">
-                    <span><?php esc_html_e('ورود به کاتالوگ محصولات', 'top-machine'); ?></span>
+                    <span><?php echo esc_html($ctaLabel); ?></span>
                     <?php echo tm_icon('arrow-left', 16); ?>
                 </a>
             <?php endif; ?>
@@ -60,19 +63,25 @@ if (empty($items)) {
                     $posSlug = sanitize_html_class(str_replace(' ', '-', (string) $prod['image_pos']));
                     $imgClass .= ' tm-img-pos--' . $posSlug;
                 }
+                $prodImg = tm_render_image(
+                    (int) ($prod['image_id'] ?? 0),
+                    'tm-card',
+                    (string) ($prod['fallback_img'] ?? ''),
+                    (string) ($prod['image_alt'] ?? $prodName),
+                    [
+                        'class'    => $imgClass,
+                        'width'    => 640,
+                        'height'   => 480,
+                        'loading'  => 'lazy',
+                        'decoding' => 'async',
+                        'sizes'    => '(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 25vw',
+                    ]
+                );
                 ?>
                 <article class="tm-product-card">
                     <div class="tm-product-card__media">
-                        <?php if (! empty($prod['image_url'])) : ?>
-                            <img
-                                class="<?php echo esc_attr($imgClass); ?>"
-                                src="<?php echo esc_url((string) $prod['image_url']); ?>"
-                                alt="<?php echo esc_attr((string) $prod['image_alt']); ?>"
-                                width="640"
-                                height="480"
-                                loading="lazy"
-                                decoding="async"
-                            />
+                        <?php if ($prodImg['html'] !== '') : ?>
+                            <?php echo $prodImg['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                         <?php else : ?>
                             <div class="tm-product-card__placeholder" aria-hidden="true">
                                 <?php echo tm_icon('gear', 36); ?>

@@ -30,11 +30,31 @@ final class VersionedCache
         add_action('edited_term', [self::class, 'bump']);
         add_action('delete_term', [self::class, 'bump']);
         add_action('update_option_tm_theme_options', [self::class, 'bump']);
+        add_action('update_option_page_on_front', [self::class, 'bump']);
+        add_action('update_option_show_on_front', [self::class, 'bump']);
+        add_action('added_post_meta', [self::class, 'maybeBumpOnPostMeta'], 10, 3);
+        add_action('updated_post_meta', [self::class, 'maybeBumpOnPostMeta'], 10, 3);
+        add_action('deleted_post_meta', [self::class, 'maybeBumpOnPostMeta'], 10, 3);
 
         // Optional WooCommerce hooks (safe no-op if WooCommerce is inactive).
         add_action('woocommerce_update_product', [self::class, 'bump']);
         add_action('woocommerce_new_product', [self::class, 'bump']);
         add_action('woocommerce_product_set_stock', [self::class, 'bump']);
+    }
+
+    /**
+     * Bump cache version only when homepage metadata or featured image changes.
+     *
+     * @param int|string $metaId
+     * @param int        $objectId
+     * @param string     $metaKey
+     */
+    public static function maybeBumpOnPostMeta($metaId, $objectId, $metaKey): void
+    {
+        $key = (string) $metaKey;
+        if (str_starts_with($key, '_tm_home_') || $key === '_thumbnail_id') {
+            self::bump();
+        }
     }
 
     public static function remember(string $key, int $ttl, callable $callback): mixed

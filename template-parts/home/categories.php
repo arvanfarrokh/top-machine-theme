@@ -11,10 +11,13 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+use TopMachine\Homepage\HomepageRepository;
 use TopMachine\WooCommerce\CatalogService;
 
-$heading    = (string) tm_option('categories_heading', 'راهکارهای صنعتی تاپ ماشین');
-$subtitle   = (string) tm_option('categories_subtitle', 'تجهیزات تخصصی برای بهینه‌سازی فرآیندهای بسته‌بندی و خطوط تولید');
+$catConfig  = HomepageRepository::getCategoriesData();
+$heading    = trim((string) ($catConfig['heading'] ?? 'راهکارهای صنعتی تاپ ماشین'));
+$subtitle   = trim((string) ($catConfig['subtitle'] ?? ''));
+$ctaLabel   = trim((string) ($catConfig['cta_label'] ?? __('مشاهده همه دسته‌بندی‌ها', 'top-machine')));
 $categories = CatalogService::getCategoryCards();
 
 if (empty($categories)) {
@@ -30,27 +33,35 @@ if (empty($categories)) {
                     <p class="tm-section-subtitle"><?php echo esc_html($subtitle); ?></p>
                 <?php endif; ?>
             </div>
-            <a class="tm-link-more" href="<?php echo esc_url(tm_get_products_url()); ?>">
-                <span><?php esc_html_e('مشاهده همه دسته‌بندی‌ها', 'top-machine'); ?></span>
-                <?php echo tm_icon('arrow-left', 16); ?>
-            </a>
+            <?php if ($ctaLabel !== '') : ?>
+                <a class="tm-link-more" href="<?php echo esc_url(tm_get_products_url()); ?>">
+                    <span><?php echo esc_html($ctaLabel); ?></span>
+                    <?php echo tm_icon('arrow-left', 16); ?>
+                </a>
+            <?php endif; ?>
         </header>
 
         <div class="tm-categories-bento">
-            <?php foreach ($categories as $idx => $cat) :
-                $isWide = ($idx === 0 || $idx === 4);
+            <?php foreach ($categories as $cat) :
+                $isWide  = ! empty($cat['featured']);
+                $catImg  = tm_render_image(
+                    (int) ($cat['image_id'] ?? 0),
+                    (string) ($cat['image_size'] ?? ($isWide ? 'tm-category-wide' : 'tm-card')),
+                    (string) ($cat['fallback_img'] ?? ''),
+                    (string) ($cat['image_alt'] ?? $cat['title'] ?? ''),
+                    [
+                        'width'    => $isWide ? 960 : 640,
+                        'height'   => $isWide ? 600 : 480,
+                        'loading'  => 'lazy',
+                        'decoding' => 'async',
+                        'sizes'    => $isWide ? '(max-width: 767px) 100vw, 50vw' : '(max-width: 767px) 100vw, 33vw',
+                    ]
+                );
                 ?>
-                <article class="tm-cat-card <?php echo $isWide ? 'tm-cat-card--wide' : ''; ?>">
+                <article class="tm-cat-card<?php echo $isWide ? ' tm-cat-card--wide' : ''; ?>">
                     <a class="tm-cat-card__media" href="<?php echo esc_url((string) $cat['url']); ?>">
-                        <?php if (! empty($cat['image_url'])) : ?>
-                            <img
-                                src="<?php echo esc_url((string) $cat['image_url']); ?>"
-                                alt="<?php echo esc_attr((string) $cat['image_alt']); ?>"
-                                width="640"
-                                height="480"
-                                loading="lazy"
-                                decoding="async"
-                            />
+                        <?php if ($catImg['html'] !== '') : ?>
+                            <?php echo $catImg['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                         <?php endif; ?>
                     </a>
 

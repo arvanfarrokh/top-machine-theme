@@ -1,0 +1,341 @@
+/**
+ * Top Machine — WordPress Dashboard RTL Styling for Homepage Meta Box & Global Settings.
+ * Loaded strictly in wp-admin on the Static Front Page editor and Theme Settings screen.
+ */
+
+.tm-admin-wrap {
+  max-width: 1080px;
+}
+
+.tm-admin-hub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  margin: 18px 0 22px;
+  background: #ffffff;
+  border: 1px solid #dcdcde;
+  border-inline-start: 4px solid #f15a24;
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.tm-admin-hub__text h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: #142b3b;
+}
+
+.tm-admin-hub__text p {
+  margin: 0;
+  color: #50575e;
+}
+
+.tm-admin-hub__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tm-admin-card {
+  padding: 0;
+  margin-bottom: 20px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.tm-admin-card > h2 {
+  margin: 0;
+  padding: 14px 20px;
+  font-size: 14px;
+  background: #f6f7f7;
+  border-bottom: 1px solid #dcdcde;
+  color: #142b3b;
+}
+
+.tm-admin-card .tm-admin-card__body {
+  padding: 10px 20px 18px;
+}
+
+/* Homepage Meta Box Container */
+.tm-hp-admin {
+  direction: rtl;
+  font-family: inherit;
+}
+
+.tm-hp-native-note {
+  padding: 12px 16px;
+  margin: 0 0 16px;
+  background: #f0f6fc;
+  border: 1px solid #c5d9ed;
+  border-inline-start: 4px solid #142b3b;
+  border-radius: 4px;
+  color: #1d2327;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.tm-hp-native-note strong {
+  color: #142b3b;
+}
+
+.tm-hp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #dcdcde;
+}
+
+.tm-hp-tab {
+  appearance: none;
+  padding: 8px 13px;
+  border: 1px solid #dcdcde;
+  border-radius: 4px;
+  background: #f6f7f7;
+  color: #1d2327;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.tm-hp-tab:hover {
+  background: #ffffff;
+  border-color: #142b3b;
+  color: #142b3b;
+}
+
+.tm-hp-tab.is-active {
+  background: #142b3b;
+  border-color: #142b3b;
+  color: #ffffff;
+}
+
+.tm-hp-panel {
+  display: none;
+}
+
+.tm-hp-panel.is-active {
+  display: block;
+}
+
+.tm-hp-panel__head {
+  margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e6e9ed;
+}
+
+.tm-hp-panel__head h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  color: #142b3b;
+}
+
+.tm-hp-panel__head p {
+  margin: 0;
+  color: #646970;
+  font-size: 12.5px;
+}
+
+.tm-hp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin-bottom: 16px;
+}
+
+.tm-hp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.tm-hp-grid .tm-hp-field {
+  margin-bottom: 0;
+}
+
+.tm-hp-field--full {
+  grid-column: 1 / -1;
+}
+
+.tm-hp-field label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1d2327;
+}
+
+.tm-hp-field input[type="text"],
+.tm-hp-field input[type="url"],
+.tm-hp-field input[type="number"],
+.tm-hp-field select,
+.tm-hp-field textarea {
+  width: 100%;
+  max-width: 100%;
+}
+
+.tm-hp-field .description {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #646970;
+}
+
+/* Repeater Controls */
+.tm-repeater {
+  margin-top: 12px;
+}
+
+.tm-repeater__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.tm-repeater__item {
+  background: #fafafa;
+  border: 1px solid #dcdcde;
+  border-radius: 5px;
+  padding: 12px 14px;
+}
+
+.tm-repeater__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e6e9ed;
+}
+
+.tm-repeater__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #142b3b;
+}
+
+.tm-repeater__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tm-repeater__controls .button {
+  min-height: 28px;
+  line-height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+
+.tm-repeater__remove {
+  color: #b32d2e !important;
+  border-color: #d63638 !important;
+}
+
+.tm-repeater__remove:hover {
+  background: #d63638 !important;
+  color: #ffffff !important;
+}
+
+.tm-repeater__empty {
+  padding: 16px;
+  background: #f6f7f7;
+  border: 1px dashed #c3c4c7;
+  border-radius: 5px;
+  color: #646970;
+  font-size: 13px;
+  text-align: center;
+  margin-bottom: 12px;
+}
+
+/* Section Order Rows */
+.tm-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #fafafa;
+  border: 1px solid #dcdcde;
+  border-radius: 5px;
+}
+
+.tm-section-row__info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tm-section-row__slug {
+  font-family: monospace;
+  font-size: 11px;
+  color: #646970;
+  background: #eef1f4;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+/* Media Picker */
+.tm-media-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.tm-media-picker__preview img {
+  display: block;
+  width: 96px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid #dcdcde;
+  border-radius: 4px;
+  background: #ffffff;
+}
+
+.tm-media-picker__preview--logo img {
+  width: 112px;
+  height: 56px;
+  object-fit: contain;
+  padding: 6px;
+}
+
+/* Product Picker */
+.tm-product-picker__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 12px;
+  background: #f6f7f7;
+  border: 1px solid #dcdcde;
+  border-radius: 5px;
+}
+
+.tm-product-picker__toolbar input[type="search"] {
+  flex: 1 1 200px;
+}
+
+.tm-product-picker__toolbar select {
+  flex: 2 1 280px;
+}
+
+.tm-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+@media (max-width: 782px) {
+  .tm-hp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

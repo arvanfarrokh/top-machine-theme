@@ -15,21 +15,24 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
+use TopMachine\Homepage\HomepageRepository;
+
 get_header();
+
+$sections = HomepageRepository::getSectionsConfig();
 ?>
 
 <main id="tm-main" class="tm-main" role="main">
     <?php
-    get_template_part('template-parts/home/hero');
-    get_template_part('template-parts/home/advantages');
-    get_template_part('template-parts/home/categories');
-    get_template_part('template-parts/home/featured-products');
-    get_template_part('template-parts/home/engineering');
-    get_template_part('template-parts/home/process');
-    get_template_part('template-parts/home/about');
-    get_template_part('template-parts/home/clients');
-    get_template_part('template-parts/home/articles');
-    get_template_part('template-parts/home/final-cta');
+    foreach ($sections as $section) {
+        if (empty($section['visible'])) {
+            continue;
+        }
+        $template = (string) ($section['template'] ?? '');
+        if ($template !== '') {
+            get_template_part($template);
+        }
+    }
     ?>
 </main>
 

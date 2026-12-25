@@ -15,19 +15,43 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-$logoIds = \TopMachine\Security\SecurityGuard::sanitizeIntArray(tm_option('client_logo_ids', []));
-$logos   = [];
+use TopMachine\Homepage\HomepageRepository;
 
-foreach ($logoIds as $attId) {
-    $src = wp_get_attachment_image_url($attId, 'tm-client-logo');
-    if (is_string($src) && $src !== '') {
+$clients = HomepageRepository::getClientsData();
+$rawItems = is_array($clients['items'] ?? null) ? $clients['items'] : [];
+$logos    = [];
+
+foreach ($rawItems as $item) {
+    if (! is_array($item)) {
+        continue;
+    }
+    $attId = absint($item['image_id'] ?? 0);
+    if ($attId <= 0) {
+        continue;
+    }
+
+    $name = trim((string) ($item['name'] ?? ''));
+    $alt  = $name;
+    if ($alt === '') {
         $alt = trim((string) get_post_meta($attId, '_wp_attachment_image_alt', true));
-        if ($alt === '') {
-            $alt = trim((string) get_the_title($attId));
-        }
+    }
+    if ($alt === '') {
+        $alt = trim((string) get_the_title($attId));
+    }
+    if ($alt === '') {
+        $alt = __('لوگوی مجموعه همکار تاپ ماشین', 'top-machine');
+    }
+
+    $imgHtml = wp_get_attachment_image($attId, 'tm-client-logo', false, [
+        'alt'      => $alt,
+        'loading'  => 'lazy',
+        'decoding' => 'async',
+    ]);
+
+    if (is_string($imgHtml) && $imgHtml !== '') {
         $logos[] = [
-            'src' => $src,
-            'alt' => $alt !== '' ? $alt : __('لوگوی مجموعه همکار تاپ ماشین', 'top-machine'),
+            'html' => $imgHtml,
+            'name' => $name,
         ];
     }
 }
@@ -36,25 +60,22 @@ if (empty($logos)) {
     return;
 }
 
-$heading = (string) tm_option('clients_heading', 'اعتماد صنایع، سرمایه ارزشمند ماست');
+$heading     = trim((string) ($clients['heading'] ?? 'اعتماد صنایع، سرمایه ارزشمند ماست'));
+$description = trim((string) ($clients['description'] ?? ''));
 ?>
 <section id="tm-clients" class="tm-section tm-section--clients" aria-labelledby="tm-clients-heading">
     <div class="tm-container">
         <header class="tm-section-head tm-section-head--center">
             <h2 id="tm-clients-heading" class="tm-section-title"><?php echo esc_html($heading); ?></h2>
+            <?php if ($description !== '') : ?>
+                <p class="tm-section-subtitle"><?php echo esc_html($description); ?></p>
+            <?php endif; ?>
         </header>
 
         <div class="tm-clients-grid" role="list">
             <?php foreach ($logos as $logo) : ?>
                 <div class="tm-client-logo" role="listitem">
-                    <img
-                        src="<?php echo esc_url($logo['src']); ?>"
-                        alt="<?php echo esc_attr($logo['alt']); ?>"
-                        width="180"
-                        height="84"
-                        loading="lazy"
-                        decoding="async"
-                    />
+                    <?php echo $logo['html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
                 </div>
             <?php endforeach; ?>
         </div>

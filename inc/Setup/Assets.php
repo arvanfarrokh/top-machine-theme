@@ -33,7 +33,7 @@ final class Assets
      */
     public static function addResourceHints(array $urls, string $relationType): array
     {
-        if ($relationType === 'preconnect') {
+        if ($relationType === 'preconnect' && ! file_exists(TM_DIR . '/assets/fonts/vazirmatn.css')) {
             $urls[] = 'https://fonts.googleapis.com';
             $urls[] = [
                 'href'        => 'https://fonts.gstatic.com',
@@ -71,17 +71,26 @@ final class Assets
             ]
         );
 
+        $phoneDisplay = (string) tm_option('contact_phone', '09124197921');
+        $networkError = $phoneDisplay !== ''
+            ? sprintf(
+                /* translators: %s: Contact phone number */
+                __('خطا در ارتباط با سرور. لطفاً مستقیماً با شماره %s تماس بگیرید.', 'top-machine'),
+                $phoneDisplay
+            )
+            : __('خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.', 'top-machine');
+
         wp_localize_script('tm-frontend', 'TopMachineConfig', [
             'ajaxUrl'      => admin_url('admin-ajax.php'),
             'inquiryNonce' => wp_create_nonce('tm_submit_inquiry'),
-            'phoneDisplay' => (string) tm_option('contact_phone', '09124197921'),
+            'phoneDisplay' => $phoneDisplay,
             'i18n'         => [
-                'sending'          => __('در حال ارسال درخواست...', 'top-machine'),
-                'submitDefault'    => __('ثبت درخواست مشاوره و استعلام', 'top-machine'),
-                'validationError'  => __('لطفاً نام و شماره تماس معتبر خود را وارد کنید.', 'top-machine'),
-                'networkError'     => __('خطا در ارتباط با سرور. لطفاً مستقیماً با شماره ۰۹۱۲۴۱۹۷۹۲۱ تماس بگیرید.', 'top-machine'),
-                'inquiryHeading'   => __('استعلام قیمت و مشاوره فنی', 'top-machine'),
-                'consultHeading'   => __('درخواست مشاوره تخصصی خط بسته‌بندی', 'top-machine'),
+                'sending'         => __('در حال ارسال درخواست...', 'top-machine'),
+                'submitDefault'   => __('ثبت درخواست مشاوره و استعلام', 'top-machine'),
+                'validationError' => __('لطفاً نام و شماره تماس معتبر خود را وارد کنید.', 'top-machine'),
+                'networkError'    => $networkError,
+                'inquiryHeading'  => __('استعلام قیمت و مشاوره فنی', 'top-machine'),
+                'consultHeading'  => __('درخواست مشاوره تخصصی خط بسته‌بندی', 'top-machine'),
             ],
         ]);
     }

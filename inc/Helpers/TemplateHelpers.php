@@ -35,7 +35,8 @@ function tm_default_options(): array
         'telegram_url'          => '',
         'instagram_url'         => '',
 
-        // Configurable Navigation Destinations (future internal pages can be linked here)
+        // Global Header CTA & Fallback Navigation Destinations (used when no custom WP menu is assigned)
+        'header_cta_label'      => 'درخواست مشاوره',
         'nav_products_url'      => '',
         'nav_services_url'      => '#tm-engineering',
         'nav_projects_url'      => '#tm-process',
@@ -105,7 +106,7 @@ function tm_default_options(): array
                 'url'         => '',
                 'image_id'    => 0,
                 'fallback_img'=> 'cat-bottle-capper.jpg',
-                'featured'    => false,
+                'featured'    => true,
             ],
             [
                 'title'       => 'سیستم‌های ردیف‌کن و مرتب‌سازی بطری',
@@ -132,7 +133,7 @@ function tm_default_options(): array
                 'url'         => '',
                 'image_id'    => 0,
                 'fallback_img'=> 'engineering-line.jpg',
-                'featured'    => true,
+                'featured'    => false,
             ],
         ],
 
@@ -334,6 +335,143 @@ function tm_resolve_image(int $attachmentId, string $size, string $fallbackFilen
         'alt'             => $fallbackAlt,
         'is_illustrative' => true,
     ];
+}
+
+/**
+ * Render a responsive WordPress attachment image (with native srcset/sizes) or
+ * cleanly fall back to a bundled local theme asset when no Media Library ID is set.
+ *
+ * @param array<string, string|int> $attrs
+ * @return array{html: string, url: string, alt: string, is_illustrative: bool}
+ */
+function tm_render_image(
+    int $attachmentId,
+    string $size,
+    string $fallbackFilename,
+    string $fallbackAlt,
+    array $attrs = []
+): array {
+    $class         = isset($attrs['class']) ? trim((string) $attrs['class']) : '';
+    $loading       = isset($attrs['loading']) ? (string) $attrs['loading'] : 'lazy';
+    $decoding      = isset($attrs['decoding']) ? (string) $attrs['decoding'] : 'async';
+    $fetchPriority = isset($attrs['fetchpriority']) ? (string) $attrs['fetchpriority'] : '';
+    $sizesAttr     = isset($attrs['sizes']) ? (string) $attrs['sizes'] : '';
+    $fallbackW     = isset($attrs['width']) ? (int) $attrs['width'] : 0;
+    $fallbackH     = isset($attrs['height']) ? (int) $attrs['height'] : 0;
+
+    if ($attachmentId > 0) {
+        $src = wp_get_attachment_image_url($attachmentId, $size);
+        if (is_string($src) && $src !== '') {
+            $metaAlt = trim((string) get_post_meta($attachmentId, '_wp_attachment_image_alt', true));
+            $alt     = $metaAlt !== '' ? $metaAlt : $fallbackAlt;
+
+            $wpAttrs = [
+                'alt'      => $alt,
+                'loading'  => $loading,
+                'decoding' => $decoding,
+            ];
+            if ($class !== '') {
+                $wpAttrs['class'] = $class;
+            }
+            if ($fetchPriority !== '') {
+                $wpAttrs['fetchpriority'] = $fetchPriority;
+            }
+            if ($sizesAttr !== '') {
+                $wpAttrs['sizes'] = $sizesAttr;
+            }
+
+            $html = wp_get_attachment_image($attachmentId, $size, false, $wpAttrs);
+            if (is_string($html) && $html !== '') {
+                return [
+                    'html'            => $html,
+                    'url'             => $src,
+                    'alt'             => $alt,
+                    'is_illustrative' => false,
+                ];
+            }
+        }
+    }
+
+    $localRel = '/assets/images/' . ltrim($fallbackFilename, '/');
+    if ($fallbackFilename !== '' && file_exists(TM_DIR . $localRel)) {
+        $url       = TM_URI . $localRel;
+        $attrParts = [];
+        if ($class !== '') {
+            $attrParts[] = 'class="' . esc_attr($class) . '"';
+        }
+        $attrParts[] = 'src="' . esc_url($url) . '"';
+        $attrParts[] = 'alt="' . esc_attr($fallbackAlt) . '"';
+        if ($fallbackW > 0) {
+            $attrParts[] = 'width="' . esc_attr((string) $fallbackW) . '"';
+        }
+        if ($fallbackH > 0) {
+            $attrParts[] = 'height="' . esc_attr((string) $fallbackH) . '"';
+        }
+        if ($loading !== '') {
+            $attrParts[] = 'loading="' . esc_attr($loading) . '"';
+        }
+        if ($fetchPriority !== '') {
+            $attrParts[] = 'fetchpriority="' . esc_attr($fetchPriority) . '"';
+        }
+        if ($decoding !== '') {
+            $attrParts[] = 'decoding="' . esc_attr($decoding) . '"';
+        }
+
+        return [
+            'html'            => '<img ' . implode(' ', $attrParts) . ' />',
+            'url'             => $url,
+            'alt'             => $fallbackAlt,
+            'is_illustrative' => true,
+        ];
+    }
+
+    return [
+        'html'            => '',
+        'url'             => '',
+        'alt'             => $fallbackAlt,
+        'is_illustrative' => true,
+    ];
+}
+
+/**
+ * Available industrial line icon choices for WordPress dashboard selectors.
+ *
+ * @return array<string, string>
+ */
+function tm_get_icon_choices(): array
+{
+    return [
+        'compass'  => __('پرگار / طراحی مهندسی', 'top-machine'),
+        'shield'   => __('سپر / کیفیت و استاندارد', 'top-machine'),
+        'consult'  => __('گفتگو / مشاوره تخصصی', 'top-machine'),
+        'support'  => __('هدست / تعهد و پشتیبانی', 'top-machine'),
+        'gear'     => __('چرخ‌دنده / ساخت و تولید', 'top-machine'),
+        'delivery' => __('ارسال / تحویل و اجرا', 'top-machine'),
+        'check'    => __('تیک / تایید و کنترل کیفیت', 'top-machine'),
+        'clock'    => __('ساعت / سابقه و زمان‌بندی', 'top-machine'),
+        'phone'    => __('تلفن / ارتباط مستقیم', 'top-machine'),
+        'pin'      => __('مکان / موقعیت کارخانه', 'top-machine'),
+    ];
+}
+
+/**
+ * Format a 1-based step index into two-digit Persian numerals (۰۱, ۰۲, ...).
+ */
+function tm_format_persian_step_number(int $index): string
+{
+    $padded = str_pad((string) max(1, $index), 2, '0', STR_PAD_LEFT);
+    return strtr($padded, [
+        '0' => '۰',
+        '1' => '۱',
+        '2' => '۲',
+        '3' => '۳',
+        '4' => '۴',
+        '5' => '۵',
+        '6' => '۶',
+        '7' => '۷',
+        '8' => '۸',
+        '9' => '۹',
+    ]);
 }
 
 /**

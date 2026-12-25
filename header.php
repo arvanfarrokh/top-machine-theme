@@ -16,14 +16,16 @@ $brandEn      = (string) tm_option('brand_name_en', 'Top Machine');
 $phone        = (string) tm_option('contact_phone', '09124197921');
 $telUri       = tm_build_tel_uri($phone);
 $hours        = (string) tm_option('contact_hours', 'همه‌روزه از ساعت ۸ صبح تا ۶ غروب');
-$location     = (string) tm_option('contact_location_short', 'تهران، شهر قدس');
-$whatsappUrl  = trim((string) tm_option('whatsapp_url', ''));
-$telegramUrl  = trim((string) tm_option('telegram_url', ''));
-$instagramUrl = trim((string) tm_option('instagram_url', ''));
-$navItems     = \TopMachine\Navigation\tm_get_default_nav_items();
+$location     = (string) tm_option('contact_location_short', '');
+$whatsappUrl    = trim((string) tm_option('whatsapp_url', ''));
+$telegramUrl    = trim((string) tm_option('telegram_url', ''));
+$instagramUrl   = trim((string) tm_option('instagram_url', ''));
+$headerCtaLabel = trim((string) tm_option('header_cta_label', 'درخواست مشاوره'));
+$hasPrimaryMenu = has_nav_menu('primary');
+$navItems       = $hasPrimaryMenu ? [] : \TopMachine\Navigation\tm_get_default_nav_items();
 ?>
 <!doctype html>
-<html <?php language_attributes(); ?> dir="rtl">
+<html <?php language_attributes(); ?><?php echo is_rtl() ? '' : ' dir="rtl"'; ?>>
 <head>
     <meta charset="<?php bloginfo('charset'); ?>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -109,7 +111,7 @@ $navItems     = \TopMachine\Navigation\tm_get_default_nav_items();
                 <!-- Center Zone: Primary Desktop Navigation -->
                 <nav class="tm-nav" aria-label="<?php esc_attr_e('منوی اصلی', 'top-machine'); ?>">
                     <?php
-                    if (has_nav_menu('primary')) {
+                    if ($hasPrimaryMenu) {
                         wp_nav_menu([
                             'theme_location' => 'primary',
                             'container'      => false,
@@ -157,14 +159,16 @@ $navItems     = \TopMachine\Navigation\tm_get_default_nav_items();
 
                 <!-- Left Zone: Primary CTA + Mobile Trigger -->
                 <div class="tm-navbar__actions">
-                    <button
-                        type="button"
-                        class="tm-btn tm-btn--primary tm-navbar__cta"
-                        data-tm-open-inquiry="consultation"
-                        data-tm-inquiry-subject=""
-                    >
-                        <?php esc_html_e('درخواست مشاوره', 'top-machine'); ?>
-                    </button>
+                    <?php if ($headerCtaLabel !== '') : ?>
+                        <button
+                            type="button"
+                            class="tm-btn tm-btn--primary tm-navbar__cta"
+                            data-tm-open-inquiry="consultation"
+                            data-tm-inquiry-subject=""
+                        >
+                            <?php echo esc_html($headerCtaLabel); ?>
+                        </button>
+                    <?php endif; ?>
 
                     <button
                         type="button"
@@ -193,43 +197,59 @@ $navItems     = \TopMachine\Navigation\tm_get_default_nav_items();
             </div>
 
             <nav class="tm-drawer__nav" aria-label="<?php esc_attr_e('منوی موبایل', 'top-machine'); ?>">
-                <ul class="tm-drawer__list">
-                    <?php foreach ($navItems as $idx => $item) :
-                        $hasChildren = ! empty($item['children']);
-                        ?>
-                        <li class="tm-drawer__item">
-                            <?php if ($hasChildren) : ?>
-                                <div class="tm-drawer__row">
+                <?php
+                if ($hasPrimaryMenu) {
+                    wp_nav_menu([
+                        'theme_location' => 'primary',
+                        'container'      => false,
+                        'menu_class'     => 'tm-drawer__list',
+                        'depth'          => 2,
+                        'walker'         => new \TopMachine\Navigation\MobileMenuWalker(),
+                    ]);
+                } else {
+                    ?>
+                    <ul class="tm-drawer__list">
+                        <?php foreach ($navItems as $idx => $item) :
+                            $hasChildren = ! empty($item['children']);
+                            $itemLabel   = (string) $item['label'];
+                            ?>
+                            <li class="tm-drawer__item">
+                                <?php if ($hasChildren) : ?>
+                                    <div class="tm-drawer__row">
+                                        <a class="tm-drawer__link" href="<?php echo esc_url((string) $item['url']); ?>" data-tm-mobile-close>
+                                            <?php echo esc_html($itemLabel); ?>
+                                        </a>
+                                        <button
+                                            type="button"
+                                            class="tm-drawer__expand"
+                                            aria-label="<?php echo esc_attr(sprintf(__('باز یا بسته کردن زیرمنوی %s', 'top-machine'), $itemLabel)); ?>"
+                                            aria-expanded="false"
+                                            aria-controls="tm-mob-sub-<?php echo esc_attr((string) $idx); ?>"
+                                            data-tm-mobile-accordion
+                                        >
+                                            <?php echo tm_icon('chevron-down', 18); ?>
+                                        </button>
+                                    </div>
+                                    <ul id="tm-mob-sub-<?php echo esc_attr((string) $idx); ?>" class="tm-drawer__sublist" hidden>
+                                        <?php foreach ($item['children'] as $child) : ?>
+                                            <li>
+                                                <a class="tm-drawer__sublink" href="<?php echo esc_url((string) $child['url']); ?>" data-tm-mobile-close>
+                                                    <?php echo esc_html((string) $child['label']); ?>
+                                                </a>
+                                            </li>
+                                        <?php endforeach; ?>
+                                    </ul>
+                                <?php else : ?>
                                     <a class="tm-drawer__link" href="<?php echo esc_url((string) $item['url']); ?>" data-tm-mobile-close>
-                                        <?php echo esc_html((string) $item['label']); ?>
+                                        <?php echo esc_html($itemLabel); ?>
                                     </a>
-                                    <button
-                                        type="button"
-                                        class="tm-drawer__expand"
-                                        aria-expanded="false"
-                                        aria-controls="tm-mob-sub-<?php echo esc_attr((string) $idx); ?>"
-                                        data-tm-mobile-accordion
-                                    >
-                                        <?php echo tm_icon('chevron-down', 18); ?>
-                                    </button>
-                                </div>
-                                <ul id="tm-mob-sub-<?php echo esc_attr((string) $idx); ?>" class="tm-drawer__sublist" hidden>
-                                    <?php foreach ($item['children'] as $child) : ?>
-                                        <li>
-                                            <a class="tm-drawer__sublink" href="<?php echo esc_url((string) $child['url']); ?>" data-tm-mobile-close>
-                                                <?php echo esc_html((string) $child['label']); ?>
-                                            </a>
-                                        </li>
-                                    <?php endforeach; ?>
-                                </ul>
-                            <?php else : ?>
-                                <a class="tm-drawer__link" href="<?php echo esc_url((string) $item['url']); ?>" data-tm-mobile-close>
-                                    <?php echo esc_html((string) $item['label']); ?>
-                                </a>
-                            <?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php
+                }
+                ?>
             </nav>
 
             <div class="tm-drawer__footer">

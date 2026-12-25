@@ -24,11 +24,14 @@ $tmModules = [
     '/inc/Security/SecurityGuard.php',
     '/inc/Performance/VersionedCache.php',
     '/inc/Helpers/TemplateHelpers.php',
+    '/inc/Homepage/HomepageRepository.php',
+    '/inc/Homepage/HomepageMigrator.php',
     '/inc/Setup/ThemeSetup.php',
     '/inc/Setup/Assets.php',
     '/inc/Navigation/PrimaryMenuWalker.php',
     '/inc/WooCommerce/CatalogService.php',
     '/inc/Integrations/InquiryHandler.php',
+    '/inc/Admin/HomepageMetaBox.php',
     '/inc/Admin/SettingsPage.php',
     '/inc/SEO/SeoManager.php',
 ];
@@ -42,9 +45,12 @@ foreach ($tmModules as $tmRelPath) {
 
 // Register independent theme services.
 \TopMachine\Performance\VersionedCache::register();
+\TopMachine\Homepage\HomepageRepository::register();
+\TopMachine\Homepage\HomepageMigrator::register();
 \TopMachine\Setup\ThemeSetup::register();
 \TopMachine\Setup\Assets::register();
 \TopMachine\WooCommerce\CatalogService::register();
 \TopMachine\Integrations\InquiryHandler::register();
+\TopMachine\Admin\HomepageMetaBox::register();
 \TopMachine\Admin\SettingsPage::register();
 \TopMachine\SEO\SeoManager::register();

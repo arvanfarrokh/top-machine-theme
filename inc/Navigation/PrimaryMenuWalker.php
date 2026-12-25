@@ -1,10 +1,10 @@
 <?php
 /**
- * Top Machine — Accessible Primary Navigation Walker & Fallback Tree.
+ * Top Machine — Accessible Primary Desktop & Mobile Navigation Walkers + Fallback Tree.
  *
- * Supports native WordPress menus in Appearance -> Menus with keyboard-accessible
- * dropdowns, plus a clean fallback navigation structure synced to the 5 industrial
- * product categories when no custom menu has been assigned yet.
+ * Supports native WordPress menus in Appearance -> Menus (`primary`) for BOTH desktop
+ * navigation and the RTL mobile drawer, plus a clean fallback navigation structure synced
+ * to product categories when no custom menu has been assigned yet.
  *
  * @package TopMachine\Navigation
  */
@@ -49,6 +49,9 @@ if (class_exists('\Walker_Nav_Menu')) {
             }
 
             $output .= '<li class="' . esc_attr(implode(' ', $liClasses)) . '"';
+            if ($depth > 0) {
+                $output .= ' role="none"';
+            }
             if ($hasChildren && $depth === 0) {
                 $output .= ' data-tm-dropdown';
             }
@@ -67,9 +70,95 @@ if (class_exists('\Walker_Nav_Menu')) {
                     tm_icon('chevron-down', 15)
                 );
             } else {
+                $extraAttrs = $depth > 0 ? ' role="menuitem"' : '';
+                if ($isCurrent) {
+                    $extraAttrs .= ' aria-current="page"';
+                }
                 $output .= sprintf(
                     '<a class="%s" href="%s"%s>%s</a>',
                     esc_attr($linkClass),
+                    $url,
+                    $extraAttrs,
+                    $title
+                );
+            }
+        }
+
+        public function end_el(&$output, $dataObject, $depth = 0, $args = null): void
+        {
+            $output .= "</li>\n";
+        }
+    }
+
+    /**
+     * Mobile Drawer Walker — Renders the exact same WordPress `primary` menu inside
+     * the accessible RTL mobile drawer with expandable submenu accordions.
+     */
+    final class MobileMenuWalker extends \Walker_Nav_Menu
+    {
+        private int $currentParentId = 0;
+
+        public function start_lvl(&$output, $depth = 0, $args = null): void
+        {
+            $indent = str_repeat("\t", $depth);
+            $subId  = 'tm-mob-sub-' . $this->currentParentId;
+            $output .= "\n{$indent}<ul id=\"" . esc_attr($subId) . "\" class=\"tm-drawer__sublist\" hidden>\n";
+        }
+
+        public function end_lvl(&$output, $depth = 0, $args = null): void
+        {
+            $indent  = str_repeat("\t", $depth);
+            $output .= "{$indent}</ul>\n";
+        }
+
+        public function start_el(&$output, $dataObject, $depth = 0, $args = null, $currentObjectId = 0): void
+        {
+            $classes     = empty($dataObject->classes) ? [] : (array) $dataObject->classes;
+            $hasChildren = in_array('menu-item-has-children', $classes, true);
+            $isCurrent   = in_array('current-menu-item', $classes, true) || in_array('current_page_item', $classes, true);
+            $itemId      = (int) ($dataObject->ID ?? 0);
+            $url         = esc_url((string) $dataObject->url);
+            $rawTitle    = (string) $dataObject->title;
+            $title       = esc_html($rawTitle);
+
+            if ($depth === 0) {
+                $this->currentParentId = $itemId;
+                $liClass = 'tm-drawer__item' . ($isCurrent ? ' is-current' : '');
+                $output .= '<li class="' . esc_attr($liClass) . '">';
+
+                if ($hasChildren) {
+                    $subId     = 'tm-mob-sub-' . $itemId;
+                    $ariaLabel = sprintf(
+                        /* translators: %s: Menu item label */
+                        __('باز یا بسته کردن زیرمنوی %s', 'top-machine'),
+                        $rawTitle
+                    );
+                    $output .= '<div class="tm-drawer__row">';
+                    $output .= sprintf(
+                        '<a class="tm-drawer__link" href="%s"%s data-tm-mobile-close>%s</a>',
+                        $url,
+                        $isCurrent ? ' aria-current="page"' : '',
+                        $title
+                    );
+                    $output .= sprintf(
+                        '<button type="button" class="tm-drawer__expand" aria-label="%s" aria-expanded="false" aria-controls="%s" data-tm-mobile-accordion>%s</button>',
+                        esc_attr($ariaLabel),
+                        esc_attr($subId),
+                        tm_icon('chevron-down', 18)
+                    );
+                    $output .= '</div>';
+                } else {
+                    $output .= sprintf(
+                        '<a class="tm-drawer__link" href="%s"%s data-tm-mobile-close>%s</a>',
+                        $url,
+                        $isCurrent ? ' aria-current="page"' : '',
+                        $title
+                    );
+                }
+            } else {
+                $output .= '<li>';
+                $output .= sprintf(
+                    '<a class="tm-drawer__sublink" href="%s"%s data-tm-mobile-close>%s</a>',
                     $url,
                     $isCurrent ? ' aria-current="page"' : '',
                     $title
@@ -85,14 +174,14 @@ if (class_exists('\Walker_Nav_Menu')) {
 }
 
 /**
- * Default Top Machine navigation tree (used when no WP menu is assigned to `primary`).
+ * Default Top Machine navigation tree (used only when no WP menu is assigned to `primary`).
  *
  * @return array<int, array<string, mixed>>
  */
 function tm_get_default_nav_items(): array
 {
-    $categories   = CatalogService::getCategoryCards();
-    $catChildren  = [];
+    $categories  = CatalogService::getCategoryCards();
+    $catChildren = [];
     foreach ($categories as $cat) {
         $catChildren[] = [
             'label' => (string) $cat['title'],

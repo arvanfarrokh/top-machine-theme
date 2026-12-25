@@ -6,6 +6,9 @@
  * WooCommerce is active, respecting publication status, catalog visibility, simple &
  * variable products, and HPOS compatibility.
  *
+ * Reads homepage category selections/overrides and featured product selections/count
+ * from HomepageRepository (backed by static front page metadata with safe fallbacks).
+ *
  * Authenticity Guard:
  * - Never fabricates prices, stock counts, or technical specifications.
  * - Displays «استعلام قیمت» whenever a verified WooCommerce price is empty/unavailable.
@@ -19,7 +22,9 @@ declare(strict_types=1);
 
 namespace TopMachine\WooCommerce;
 
+use TopMachine\Homepage\HomepageRepository;
 use TopMachine\Performance\VersionedCache;
+use TopMachine\Security\SecurityGuard;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -56,19 +61,17 @@ final class CatalogService
     }
 
     /**
-     * Resolve the 5 industrial product category cards, linking dynamically to real
-     * WooCommerce `product_cat` terms whenever matching categories exist.
+     * Resolve industrial product category cards, using native WooCommerce `product_cat`
+     * terms as primary source when selected or matched, with optional per-card overrides.
      *
      * @return array<int, array<string, mixed>>
      */
-    public static function getCategoryCards(): array
+    public static function getCategoryCards(?int $frontPageId = null): array
     {
-        $configured = tm_option('categories', []);
-        if (! is_array($configured) || empty($configured)) {
-            $defaults   = tm_default_options();
-            $configured = $defaults['categories'];
-        }
+        $catConfig  = HomepageRepository::getCategoriesData($frontPageId);
+        $configured = is_array($catConfig['items'] ?? null) ? $catConfig['items'] : [];
 
+        $wooTermsById   = [];
         $wooTermsBySlug = [];
         $wooTermsByName = [];
 
@@ -84,36 +87,43 @@ final class CatalogService
 
             foreach ($terms as $term) {
                 if ($term instanceof \WP_Term) {
-                    $wooTermsBySlug[$term->slug] = $term;
-                    $wooTermsByName[trim($term->name)] = $term;
+                    $wooTermsById[(int) $term->term_id] = $term;
+                    $wooTermsBySlug[$term->slug]        = $term;
+                    $wooTermsByName[trim($term->name)]  = $term;
                 }
             }
         }
 
         $cards = [];
         foreach ($configured as $idx => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $termId   = absint($item['term_id'] ?? 0);
             $title    = trim((string) ($item['title'] ?? ''));
             $desc     = trim((string) ($item['description'] ?? ''));
             $slug     = sanitize_title((string) ($item['slug'] ?? ''));
             $url      = trim((string) ($item['url'] ?? ''));
-            $imageId  = (int) ($item['image_id'] ?? 0);
-            $fallback = (string) ($item['fallback_img'] ?? 'hero-carton-sealer.jpg');
+            $imageId  = absint($item['image_id'] ?? 0);
+            $fallback = sanitize_file_name((string) ($item['fallback_img'] ?? ''));
             $featured = ! empty($item['featured']);
 
-            if ($title === '') {
-                continue;
-            }
-
             $matchedTerm = null;
-            if ($slug !== '' && isset($wooTermsBySlug[$slug])) {
+            if ($termId > 0 && isset($wooTermsById[$termId])) {
+                $matchedTerm = $wooTermsById[$termId];
+            } elseif ($slug !== '' && isset($wooTermsBySlug[$slug])) {
                 $matchedTerm = $wooTermsBySlug[$slug];
-            } elseif (isset($wooTermsByName[$title])) {
+            } elseif ($title !== '' && isset($wooTermsByName[$title])) {
                 $matchedTerm = $wooTermsByName[$title];
             }
 
             $isRealTerm = false;
             if ($matchedTerm instanceof \WP_Term) {
                 $isRealTerm = true;
+                if ($title === '') {
+                    $title = trim((string) $matchedTerm->name);
+                }
                 if ($url === '') {
                     $termLink = get_term_link($matchedTerm);
                     if (is_string($termLink) && $termLink !== '') {
@@ -131,17 +141,26 @@ final class CatalogService
                 }
             }
 
+            if ($title === '') {
+                continue;
+            }
+
             if ($url === '') {
                 $url = tm_get_products_url();
             }
 
-            $img = tm_resolve_image($imageId, $featured ? 'tm-category-wide' : 'tm-card', $fallback, $title);
+            $imgSize = $featured ? 'tm-category-wide' : 'tm-card';
+            $img     = tm_resolve_image($imageId, $imgSize, $fallback, $title);
 
             $cards[] = [
                 'index'           => (int) $idx,
+                'term_id'         => $matchedTerm instanceof \WP_Term ? (int) $matchedTerm->term_id : 0,
                 'title'           => $title,
                 'description'     => $desc,
                 'url'             => $url,
+                'image_id'        => $imageId,
+                'image_size'      => $imgSize,
+                'fallback_img'    => $fallback,
                 'image_url'       => $img['url'],
                 'image_alt'       => $img['alt'],
                 'is_illustrative' => $img['is_illustrative'],
@@ -155,14 +174,18 @@ final class CatalogService
 
     /**
      * Retrieve featured products strictly from WooCommerce when active & populated;
-     * otherwise return clearly labeled sample entries when enabled in settings.
+     * otherwise return clearly labeled sample entries when enabled in homepage metadata.
      *
      * @return array{source: 'woocommerce'|'sample'|'empty', items: array<int, array<string, mixed>>}
      */
-    public static function getFeaturedProducts(): array
+    public static function getFeaturedProducts(?int $frontPageId = null): array
     {
+        $config = HomepageRepository::getProductsData($frontPageId);
+        $limit  = max(1, min(12, absint($config['count'] ?? 7)));
+
         if (self::isWooCommerceActive()) {
-            $wooItems = self::fetchRealWooCommerceProducts();
+            $selectedIds = SecurityGuard::sanitizeIntArray($config['product_ids'] ?? []);
+            $wooItems    = self::fetchRealWooCommerceProducts($selectedIds, $limit);
             if (! empty($wooItems)) {
                 return [
                     'source' => 'woocommerce',
@@ -171,10 +194,10 @@ final class CatalogService
             }
         }
 
-        if ((bool) tm_option('products_show_samples', true)) {
+        if (! empty($config['show_samples'])) {
             return [
                 'source' => 'sample',
-                'items'  => self::getSampleProductTypes(),
+                'items'  => array_slice(self::getSampleProductTypes(), 0, $limit),
             ];
         }
 
@@ -185,34 +208,61 @@ final class CatalogService
     }
 
     /**
-     * Fetch published, visible WooCommerce products (supporting simple & variable types).
+     * Fetch published, catalog-visible WooCommerce products (supporting simple & variable types).
+     * Preserves exact administrator-configured order when manual product IDs are selected.
      *
+     * @param array<int, int> $selectedIds
      * @return array<int, array<string, mixed>>
      */
-    private static function fetchRealWooCommerceProducts(): array
+    private static function fetchRealWooCommerceProducts(array $selectedIds, int $limit): array
     {
-        $selectedIds = \TopMachine\Security\SecurityGuard::sanitizeIntArray(tm_option('featured_product_ids', []));
+        $cacheKey = 'woo_featured_' . $limit . '_' . implode('_', $selectedIds);
 
-        $cacheKey = 'woo_featured_' . implode('_', $selectedIds);
-        return VersionedCache::remember($cacheKey, 300, static function () use ($selectedIds): array {
-            $args = [
-                'status'     => 'publish',
-                'visibility' => 'catalog',
-                'limit'      => 7,
-                'return'     => 'objects',
+        return VersionedCache::remember($cacheKey, 300, static function () use ($selectedIds, $limit): array {
+            if (! empty($selectedIds)) {
+                $products = wc_get_products([
+                    'status'  => 'publish',
+                    'include' => $selectedIds,
+                    'limit'   => count($selectedIds),
+                    'return'  => 'objects',
+                ]);
+
+                if (! is_array($products) || empty($products)) {
+                    return [];
+                }
+
+                $byId = [];
+                foreach ($products as $product) {
+                    if ($product instanceof \WC_Product && $product->is_visible()) {
+                        $byId[$product->get_id()] = $product;
+                    }
+                }
+
+                $presented = [];
+                foreach ($selectedIds as $pid) {
+                    if (isset($byId[$pid])) {
+                        $presented[] = self::presentProduct($byId[$pid]);
+                        if (count($presented) >= $limit) {
+                            break;
+                        }
+                    }
+                }
+
+                return $presented;
+            }
+
+            $featuredIds = function_exists('wc_get_featured_product_ids') ? wc_get_featured_product_ids() : [];
+            $args        = [
+                'status' => 'publish',
+                'limit'  => $limit + 6, // Over-fetch slightly to account for hidden/search-only items.
+                'return' => 'objects',
             ];
 
-            if (! empty($selectedIds)) {
-                $args['include'] = $selectedIds;
-                $args['orderby'] = 'post__in';
+            if (! empty($featuredIds)) {
+                $args['include'] = array_slice(array_map('intval', $featuredIds), 0, $limit + 6);
             } else {
-                $featuredIds = function_exists('wc_get_featured_product_ids') ? wc_get_featured_product_ids() : [];
-                if (! empty($featuredIds)) {
-                    $args['include'] = array_slice(array_map('intval', $featuredIds), 0, 7);
-                } else {
-                    $args['orderby'] = 'date';
-                    $args['order']   = 'DESC';
-                }
+                $args['orderby'] = 'date';
+                $args['order']   = 'DESC';
             }
 
             $products = wc_get_products($args);
@@ -227,6 +277,9 @@ final class CatalogService
                 }
 
                 $presented[] = self::presentProduct($product);
+                if (count($presented) >= $limit) {
+                    break;
+                }
             }
 
             return $presented;
@@ -247,10 +300,10 @@ final class CatalogService
 
         $hasVerifiedPrice = false;
         if ($product->is_type('variable') && $product instanceof \WC_Product_Variable) {
-            $minPrice = $product->get_variation_price('min', true);
+            $minPrice         = $product->get_variation_price('min', true);
             $hasVerifiedPrice = $minPrice !== '' && (float) $minPrice > 0;
         } else {
-            $rawPrice = $product->get_price();
+            $rawPrice         = $product->get_price();
             $hasVerifiedPrice = $rawPrice !== '' && (float) $rawPrice > 0;
         }
 
@@ -272,6 +325,8 @@ final class CatalogService
             'category'        => $catLabel,
             'description'     => $shortDesc,
             'permalink'       => $product->get_permalink(),
+            'image_id'        => $imageId,
+            'fallback_img'    => '',
             'image_url'       => $imageUrl,
             'image_alt'       => $imageAlt,
             'price_html'      => $hasVerifiedPrice ? $product->get_price_html() : '',
@@ -283,7 +338,7 @@ final class CatalogService
     }
 
     /**
-     * Clearly labeled sample showcase for the 7 requested product types when WooCommerce
+     * Clearly labeled sample showcase for industrial product types when WooCommerce
      * is inactive or no verified product records exist yet.
      *
      * @return array<int, array<string, mixed>>
@@ -343,14 +398,16 @@ final class CatalogService
         ];
 
         $result = [];
-        foreach ($samples as $idx => $item) {
-            $img = tm_resolve_image(0, 'tm-card', $item['image'], $item['name'] . ' — تصویر نمایشی');
+        foreach ($samples as $item) {
+            $img      = tm_resolve_image(0, 'tm-card', $item['image'], $item['name'] . ' — تصویر نمایشی');
             $result[] = [
                 'id'              => 0,
                 'name'            => $item['name'],
                 'category'        => $item['category'],
                 'description'     => $item['description'],
                 'permalink'       => '#tm-inquiry',
+                'image_id'        => 0,
+                'fallback_img'    => $item['image'],
                 'image_url'       => $img['url'],
                 'image_alt'       => $img['alt'],
                 'image_pos'       => $item['img_pos'],

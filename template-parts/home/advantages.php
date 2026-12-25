@@ -11,8 +11,11 @@ if (! defined('ABSPATH')) {
     exit;
 }
 
-$advantages = tm_option('advantages', []);
-if (! is_array($advantages) || empty($advantages)) {
+use TopMachine\Homepage\HomepageRepository;
+
+$data       = HomepageRepository::getAdvantagesData();
+$advantages = is_array($data['items'] ?? null) ? $data['items'] : [];
+if (empty($advantages)) {
     return;
 }
 ?>
@@ -20,15 +23,18 @@ if (! is_array($advantages) || empty($advantages)) {
     <div class="tm-container">
         <div class="tm-advantages-grid">
             <?php foreach ($advantages as $adv) :
+                if (! is_array($adv)) {
+                    continue;
+                }
                 $title = trim((string) ($adv['title'] ?? ''));
                 $desc  = trim((string) ($adv['desc'] ?? ''));
-                $icon  = (string) ($adv['icon'] ?? 'compass');
+                $icon  = sanitize_key((string) ($adv['icon'] ?? 'compass')) ?: 'compass';
                 if ($title === '') {
                     continue;
                 }
                 ?>
                 <article class="tm-advantage">
-                    <div class="tm-advantage__icon">
+                    <div class="tm-advantage__icon" aria-hidden="true">
                         <?php echo tm_icon($icon, 22); ?>
                     </div>
                     <div class="tm-advantage__body">

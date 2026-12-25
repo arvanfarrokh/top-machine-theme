@@ -40,8 +40,9 @@ final class SeoManager
 
         $brandName = (string) tm_option('brand_name', get_bloginfo('name'));
         $title     = wp_get_document_title();
-        $desc      = is_front_page()
-            ? (string) tm_option('hero_description', get_bloginfo('description'))
+        $heroData  = is_front_page() ? \TopMachine\Homepage\HomepageRepository::getHeroData() : null;
+        $desc      = is_front_page() && is_array($heroData) && trim((string) ($heroData['description'] ?? '')) !== ''
+            ? (string) $heroData['description']
             : (string) get_bloginfo('description');
         $canonical = is_front_page() ? home_url('/') : '';
 
@@ -63,9 +64,16 @@ final class SeoManager
         }
 
         if (is_front_page()) {
-            $phone   = (string) tm_option('contact_phone', '09124197921');
-            $email   = (string) tm_option('contact_email', 'Tpmchn@gmail.com');
-            $address = (string) tm_option('contact_address', '');
+            $heroImgId = is_array($heroData) ? absint($heroData['image_id'] ?? 0) : 0;
+            $ogImg     = tm_resolve_image($heroImgId, 'tm-hero', 'hero-carton-sealer.jpg', $brandName);
+            if ($ogImg['url'] !== '') {
+                echo '<meta property="og:image" content="' . esc_url($ogImg['url']) . '" />' . "\n";
+            }
+
+            $phone    = trim((string) tm_option('contact_phone', ''));
+            $email    = trim((string) tm_option('contact_email', ''));
+            $address  = trim((string) tm_option('contact_address', ''));
+            $locality = trim((string) tm_option('contact_location_short', ''));
 
             $orgSchema = [
                 '@context'      => 'https://schema.org',
@@ -73,15 +81,27 @@ final class SeoManager
                 'name'          => $brandName,
                 'alternateName' => (string) tm_option('brand_name_en', 'Top Machine'),
                 'url'           => home_url('/'),
-                'telephone'     => $phone,
-                'email'         => $email,
-                'address'       => [
-                    '@type'           => 'PostalAddress',
-                    'streetAddress'   => $address,
-                    'addressLocality' => 'تهران، شهر قدس',
-                    'addressCountry'  => 'IR',
-                ],
             ];
+
+            if ($phone !== '') {
+                $orgSchema['telephone'] = $phone;
+            }
+            if ($email !== '') {
+                $orgSchema['email'] = $email;
+            }
+            if ($address !== '' || $locality !== '') {
+                $postal = [
+                    '@type'          => 'PostalAddress',
+                    'addressCountry' => 'IR',
+                ];
+                if ($address !== '') {
+                    $postal['streetAddress'] = $address;
+                }
+                if ($locality !== '') {
+                    $postal['addressLocality'] = $locality;
+                }
+                $orgSchema['address'] = $postal;
+            }
 
             $sameAs = array_values(array_filter([
                 (string) tm_option('instagram_url', ''),

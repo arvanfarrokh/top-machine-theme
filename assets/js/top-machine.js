@@ -170,7 +170,11 @@
       event.preventDefault();
       var reqType = openTrigger.getAttribute('data-tm-open-inquiry') || 'consultation';
       var reqSubject = openTrigger.getAttribute('data-tm-inquiry-subject') || '';
-      openInquiryModal(reqType, reqSubject, openTrigger);
+      var returnFocusTarget =
+        openTrigger.closest('[data-tm-mobile-drawer]') && mobileOpenBtn
+          ? mobileOpenBtn
+          : openTrigger;
+      openInquiryModal(reqType, reqSubject, returnFocusTarget);
       return;
     }
 
